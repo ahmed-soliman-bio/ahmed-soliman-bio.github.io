@@ -10,6 +10,15 @@ const FB_CONFIG = {
 // صاحب المنصة: له صلاحية التعديل. أي حساب آخر يُضاف في Firebase يكون للاطلاع والتصدير فقط.
 const OWNER_EMAILS = ['tr.ahmed.soliman@gmail.com'];
 
+// جدول الاختبارات النهائية للمواد العلمية فقط، مرتب بالتاريخ (من جدول المدرسة)
+const SCIENCE_SCHEDULE = [
+  {name: '🧪 كيمياء ثاني ثانوي', date: '2026-12-27', time: '07:30'},
+  {name: '🔬 علوم ثاني متوسط · 🧪 كيمياء أول ثانوي · ⚛️ فيزياء ثاني ثانوي', date: '2026-12-29', time: '07:30'},
+  {name: '🧬 أحياء أول ثانوي · 🧬 أحياء ثاني ثانوي · 🧪 كيمياء ثالث ثانوي', date: '2026-12-31', time: '07:30'},
+  {name: '🔬 علوم الرابع والخامس ابتدائي وأول متوسط · ⚛️ فيزياء ثالث ثانوي', date: '2027-01-03', time: '07:30'},
+  {name: '🔬 علوم السادس ابتدائي وثالث متوسط (بانتظار جدول الوزارة)', date: '2027-01-05', time: '07:30'},
+];
+
 firebase.initializeApp(FB_CONFIG);
 const auth = firebase.auth();
 const fs = firebase.firestore();
@@ -81,6 +90,11 @@ auth.onAuthStateChanged(async user => {
   bar.innerHTML = `<span id="sync" class="sync ok">☁️ محفوظ</span><span class="who">${EDIT ? '👤 المعلم' : '🏫 الإدارة (اطلاع)'}</span><button class="btn sm light" id="logout">خروج</button>`;
   $("#logout").onclick = () => { if (confirm("تسجيل الخروج من المنصة؟")) auth.signOut(); };
   app.innerHTML = '<p class="mut" style="text-align:center;padding:40px">⏳ جارٍ تحميل البيانات…</p>';
-  try { db = await loadCloud(); route(); }
+  try {
+    db = await loadCloud();
+    // جدول المواد العلمية (الفصل الأول 1448هـ) يُعبّأ تلقائيًا إن كان الجدول فارغًا، ويُعدَّل من زر الجدول
+    if (!(db.schedule || []).length) { db.schedule = SCIENCE_SCHEDULE.map(x => ({...x})); if (EDIT) save(); }
+    route();
+  }
   catch (e) { console.error(e); app.innerHTML = `<div class="note">تعذّر تحميل البيانات (${esc(e.code || e.message)}).</div>`; }
 });
