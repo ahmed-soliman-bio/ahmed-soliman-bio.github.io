@@ -221,7 +221,7 @@ function newExam(s, secs) {
   <div><label>عدد البدائل</label><select id="o"><option>3</option><option selected>4</option><option>5</option></select></div>
   <div><label>درجة كل سؤال</label><input id="mk" type="number" value="1" step="0.5" min="0.5"></div>
   <div><label>درجة المقالي (يدوي)</label><input id="es" type="number" value="10" min="0"></div></div>
-  <label>شكل ورقة التظليل</label><select id="fm"><option value="half" selected>نصف ورقة A4 · بدون رقم الطالب (الاسم بخط اليد) · نسختان في الورقة</option><option value="full">ورقة A4 كاملة · فيها رقم الطالب</option></select>
+  <label>شكل ورقة التظليل</label><select id="fm"><option value="half" selected>نصف ورقة A4 · نسختان في الورقة تُقصّان · بدون رقم (الاسم بخط اليد)</option><option value="top">ورقة A4 · الإجابات في النصف العلوي وتحتها بيانات الطالب ورسالة تشجيعية</option><option value="full">ورقة A4 كاملة بالأعمدة · فيها رقم الطالب</option></select>
   <label>الشعب المشمولة</label><input id="sc" value="${esc(secs.join('، ') || '3/1، 3/2')}">
   <label>نموذج الإجابة (اختياري هنا: اكتب الحروف مثل 1-أ 2-ج … أو اتركه فارغًا وتختار الإجابات بالضغط في الخطوة التالية)</label><textarea id="k" placeholder="1-أ 2-ج 3-ب 4-د"></textarea>
   
@@ -231,11 +231,12 @@ function newExam(s, secs) {
   m.querySelector('#ok').onclick = () => {
     const v = id => m.querySelector('#' + id).value;
     const q = +v('q'), opts = +v('o'), empty = !v('k').trim(), key = empty ? Array(q).fill(0) : parseKey(v('k'), q, opts);
-    const half = v('fm') === 'half';
+    const half = v('fm') !== 'full';
     if (half && q > OMR.halfCap(opts)) return alert(`نصف الورقة يتسع حتى ${OMR.halfCap(opts)} سؤالًا مع ${opts} بدائل. اختر الورقة الكاملة أو قلّل الأسئلة.`);
     if (!key) return alert(`نموذج الإجابة يجب أن يحوي ${q} إجابة من الحروف المسموحة (${L.slice(0, opts).join(' ')}).`);
     const ex = {id: uid(), subjectId: s.id, name: v('n') || 'اختبار', q, opts, mark: +v('mk') || 1, essayMax: +v('es') || 0, sections: v('sc').split(/[،,]/).map(x => x.trim()).filter(Boolean), key, results: [], date: new Date().toISOString().slice(0, 10)};
     if (half) ex.half = true;
+    if (v('fm') === 'top') ex.sheet = 'top';
     db.exams.push(ex); save(); m.remove(); location.hash = `#/e/${ex.id}`; if (empty) setTimeout(() => keyEditor(ex, () => route()), 300);
   };
 }
@@ -314,6 +315,30 @@ function openCamera(onShot) {
   m.querySelector('#snap').onclick = () => { const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); close(); onShot(c.toDataURL('image/jpeg', .85)); };
 }
 
+/* ملفات PDF: كل صفحة = ورقة (pdf.js مجاني داخل المتصفح، يُحمَّل عند الحاجة فقط) */
+let pdfjsP;
+function loadPdfjs() {
+  return pdfjsP ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/pdf.min.js'; s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; ok(pdfjsLib); }; s.onerror = no; document.head.appendChild(s); });
+}
+const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+// يحوّل قائمة ملفات (صور و/أو PDF) إلى صور: [{name, src}]
+async function filesToPages(files, onProg) {
+  const out = [];
+  for (const f of files) {
+    if (!isPdf(f)) { out.push({name: f.name, src: URL.createObjectURL(f)}); continue; }
+    const lib = await loadPdfjs(), doc = await lib.getDocument({data: await f.arrayBuffer()}).promise;
+    for (let p = 1; p <= doc.numPages; p++) {
+      onProg && onProg(`⏳ تجهيز صفحة ${p} من ${doc.numPages} في ${f.name}…`);
+      const pg = await doc.getPage(p), v0 = pg.getViewport({scale: 1}), sc = 1800 / Math.max(v0.width, v0.height), vp = pg.getViewport({scale: sc});
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await pg.render({canvasContext: g, viewport: vp}).promise;
+      out.push({name: `${f.name} · ص${p}`, src: c.toDataURL('image/jpeg', .9)});
+    }
+  }
+  return out;
+}
+
 /* قراءة صورة ورقة بالتظليل الفعلي */
 async function scanSheet(ex, src) {
   try { return await OMR.readImage(src, {...ex, idDigits: idDigitsFor(ex)}); }
@@ -336,30 +361,32 @@ function overlay(ex, res, ans) {
 function gradeTab(ex, el) {
   const queue = []; // أوراق الدفعة التي تحتاج مراجعة
   el.innerHTML = `<div class="step"><div class="sn">1</div><div class="sb"><h3>ورقة التظليل</h3>
-  <p class="mut">${ex.half ? `نصف ورقة A4 (${ex.q} سؤالًا × ${ex.opts} بدائل) بدون رقم الطالب: نسختان في كل ورقة، قصّها من المنتصف. بعد التصوير تختار اسم الطالب كما كتبه بخط يده.` : `اطبع الورقة الموحّدة لهذا الاختبار (${ex.q} سؤالًا × ${ex.opts} بدائل، رقم الطالب ${idDigitsFor(ex)} خانات) وصوّرها بعد الحل.`} لا تُصغّر الطباعة.</p>
-  ${ex.results.length ? '' : `<label style="font-size:13px">شكل الورقة</label><select id="fmt" style="max-width:420px"><option value="half"${ex.half ? ' selected' : ''}>نصف ورقة A4 · بدون رقم (الاسم بخط اليد)</option><option value="full"${ex.half ? '' : ' selected'}>ورقة A4 كاملة · فيها رقم الطالب</option></select>`}
+  <p class="mut">${ex.half ? `${ex.sheet === 'top' ? `ورقة A4: الإجابات (${ex.q} سؤالًا × ${ex.opts} بدائل) في النصف العلوي، وتحتها بيانات الطالب ورسالة تشجيعية. صوّر الورقة كاملة.` : `نصف ورقة A4 (${ex.q} سؤالًا × ${ex.opts} بدائل) بدون رقم الطالب: نسختان في كل ورقة، قصّها من المنتصف قبل التصوير.`} بعد التصوير تختار اسم الطالب كما كتبه بخط يده.` : `اطبع الورقة الموحّدة لهذا الاختبار (${ex.q} سؤالًا × ${ex.opts} بدائل، رقم الطالب ${idDigitsFor(ex)} خانات) وصوّرها بعد الحل.`} لا تُصغّر الطباعة.</p>
+  ${ex.results.length ? '' : `<label style="font-size:13px">شكل الورقة</label><select id="fmt" style="max-width:460px"><option value="half"${ex.half && ex.sheet !== 'top' ? ' selected' : ''}>نصف ورقة A4 · نسختان تُقصّان · بدون رقم</option><option value="top"${ex.sheet === 'top' ? ' selected' : ''}>A4 · الإجابات فوق وبيانات الطالب ورسالة تحت</option><option value="full"${ex.half ? '' : ' selected'}>A4 كاملة بالأعمدة · فيها رقم الطالب</option></select>`}
   <div class="row"><button class="btn gold" id="prt">🖨️ طباعة ورقة التظليل</button><button class="btn light" id="prtK">🖨️ ورقة لنموذج الإجابة</button></div></div></div>
   <div class="step"><div class="sn">2</div><div class="sb"><h3>نموذج الإجابة</h3>
   <p class="mut">أدخله مرة واحدة قبل التصحيح، والمنصة تصحح كل الأوراق على أساسه.</p>
   <div class="keyview">${ex.key.map((a, i) => `<span><small>${i + 1}</small>${L[a]}</span>`).join('')}</div>
   <div class="row" style="margin-top:10px"><button class="btn light" id="editKey">✏️ إدخال / تعديل بالكتابة</button>
-  <button class="btn light" id="keyCam">📷 تصوير ورقة النموذج المظللة</button></div></div></div>
+  <button class="btn light" id="keyCam">📷 تصوير ورقة النموذج المظللة</button>
+  <label class="btn light" style="cursor:pointer">📄 رفع النموذج المظلل (PDF أو صورة)<input type="file" id="keyFile" accept="application/pdf,image/*" hidden></label></div></div></div>
   <div class="step"><div class="sn">3</div><div class="sb"><h3>تصحيح أوراق الطلاب</h3>
   <div class="choices"><button class="choice" id="cam"><span>📷</span><b>صوّر ورقة</b><small>تفتح الكاميرا على الجوال أو الآيباد أو الماك، والدرجة تظهر فورًا</small></button>
-  <label class="choice"><span>🗂️</span><b>تصحيح دفعة واحدة</b><small>اختر صور كل الأوراق مرة واحدة، فتُصحَّح تباعًا</small><input type="file" id="batch" accept="image/*" multiple hidden></label></div>
+  <label class="choice"><span>🗂️</span><b>تصحيح دفعة واحدة</b><small>اختر صور كل الأوراق، أو ملف PDF واحد فيه كل الأوراق (كل صفحة = ورقة طالب)</small><input type="file" id="batch" accept="image/*,application/pdf" multiple hidden></label></div>
   <p class="mut" style="font-size:13px">السؤال المظلل بأكثر من خيار أو غير الواضح يُعلَّم «مراجعة» ولا يُخمَّن، وتختار أنت الإجابة بنظرة على الصورة.</p></div></div>
   <div id="out"></div>`;
   const out = $('#out');
   $('#prt').onclick = () => printSheet(ex);
   const fmt = $('#fmt');
   if (fmt) fmt.onchange = () => {
-    if (fmt.value === 'half' && ex.q > OMR.halfCap(ex.opts)) { alert(`نصف الورقة يتسع حتى ${OMR.halfCap(ex.opts)} سؤالًا.`); fmt.value = 'full'; return; }
-    if (fmt.value === 'half') ex.half = true; else delete ex.half;
+    if (fmt.value !== 'full' && ex.q > OMR.halfCap(ex.opts)) { alert(`هذا الشكل يتسع حتى ${OMR.halfCap(ex.opts)} سؤالًا.`); fmt.value = 'full'; return; }
+    if (fmt.value !== 'full') ex.half = true; else delete ex.half;
+    if (fmt.value === 'top') ex.sheet = 'top'; else delete ex.sheet;
     save(); gradeTab(ex, el);
   };
   $('#prtK').onclick = () => printSheet(ex, true);
   $('#editKey').onclick = () => keyEditor(ex, () => gradeTab(ex, el));
-  $('#keyCam').onclick = () => openCamera(async src => {
+  const readKey = async src => {
     out.innerHTML = '<div class="note">⏳ جاري قراءة النموذج…</div>';
     const res = await scanSheet(ex, src);
     if (res.error) return out.innerHTML = `<div class="note bad">${esc(res.error)}</div>`;
@@ -367,7 +394,13 @@ function gradeTab(ex, el) {
     ex.key = res.ans.map((a, i) => a >= 0 ? a : ex.key[i]); save();
     if (miss.length) { alert(`تمت قراءة النموذج. الأسئلة ${miss.join('، ')} غير واضحة أو فارغة، حدّد إجابتها الآن.`); keyEditor(ex, () => gradeTab(ex, el)); }
     else { gradeTab(ex, el); $('#out').innerHTML = '<div class="note">✔ تمت قراءة نموذج الإجابة من الورقة. راجعه في الخطوة 2.</div>'; }
-  });
+  };
+  $('#keyCam').onclick = () => openCamera(readKey);
+  $('#keyFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const pages = await filesToPages([f], m => out.innerHTML = `<div class="note">${m}</div>`); readKey(pages[0].src); }
+    catch (_) { out.innerHTML = '<div class="note bad">تعذّر فتح الملف.</div>'; }
+  };
 
   // بطاقة مراجعة ورقة واحدة
   const review = (src, res, next) => {
@@ -415,11 +448,14 @@ function gradeTab(ex, el) {
   });
 
   $('#batch').onchange = async e => {
-    const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+    const raw = [...e.target.files]; e.target.value = ''; if (!raw.length) return;
+    let files;
+    try { files = await filesToPages(raw, m => out.innerHTML = `<div class="note">${m}</div>`); }
+    catch (_) { out.innerHTML = '<div class="note bad">تعذّر فتح أحد الملفات.</div>'; return; }
     const rows = [];
     for (let i = 0; i < files.length; i++) {
       out.innerHTML = `<div class="note">⏳ جاري تصحيح الورقة ${i + 1} من ${files.length}…</div>`;
-      const src = URL.createObjectURL(files[i]), res = await scanSheet(ex, src);
+      const src = files[i].src, res = await scanSheet(ex, src);
       const st = !res.error && res.idOk && res.id ? findStudent(ex, res.id) : null;
       const dup = st && ex.results.some(r => String(r.num) === String(st.num));
       if (!res.error && st && !dup && !res.ans.includes(-2)) {

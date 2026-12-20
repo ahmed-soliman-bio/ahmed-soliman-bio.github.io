@@ -108,6 +108,10 @@
       q.opts.forEach(p => h += bub(p));
     });
     const one = `<div class="half">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by أحمد سليمان</span></div></div>`;
+    // الشكل الثالث: الإجابات في النصف العلوي، والنصف السفلي لمعلومات الطالب ورسالة تشجيعية
+    const info = `<div class="half info"><div class="ib"><b>بيانات الطالب</b><div class="ln2"><span>الشعبة: </span><span>التاريخ: </span></div>
+<div class="ln2"><span>الدرجة: ........ من ${ex.q * (ex.mark || 1)}</span><span>توقيع المعلم: </span></div><div class="ln">ملاحظات المعلم: </div></div>
+<div class="msg">«اللهم لا سهل إلا ما جعلته سهلًا، وأنت تجعل الحزن إذا شئت سهلًا»<br><small>ثق بنفسك، اقرأ السؤال بهدوء، وابدأ بما تعرفه.. بالتوفيق يا بطل 🌟</small></div></div>`;
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة إجابة – ${esc(ex.name)}</title>
 <style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Tajawal,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pg{position:relative;width:210mm;height:297mm;overflow:hidden}
@@ -124,7 +128,10 @@
 .nm .n1{flex:3}.nm .n2{flex:1}
 .hint{position:absolute;left:0;right:0;top:32.5mm;text-align:center;font-size:2.8mm;color:#555}
 .ft{position:absolute;bottom:2.5mm;left:0;right:0;text-align:center;font-size:2.4mm;color:#888}
-</style></head><body><div class="pg">${one}${one}<div class="cut">✂ قص هنا</div></div>
+.info{padding:10mm 16mm 0}.ib{border:.4mm solid #0b4d1f;border-radius:3mm;padding:3mm 5mm;font-size:3.8mm}.ib b{color:#0b4d1f;font-size:4.2mm}
+.ln,.ln2{border-bottom:.3mm dashed #999;height:10mm;line-height:13mm}.ln2{display:flex;gap:6mm}.ln2 span{flex:1}
+.msg{margin-top:7mm;text-align:center;font-size:4.6mm;color:#0b4d1f;font-weight:700;line-height:1.7}.msg small{font-size:3.6mm;color:#444;font-weight:400}
+</style></head><body><div class="pg">${ex.sheet === 'top' ? one + info : one + one + '<div class="cut">✂ قص هنا</div>'}</div>
 <script>onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`;
   }
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -167,13 +174,19 @@
       const bw = x1 - x0 + 1, bh = y1 - y0 + 1, ar = bw / bh, fill = area / (bw * bh);
       if (area >= minA && area <= maxA && ar > 0.55 && ar < 1.8 && fill > 0.68) comps.push({x: sx / area, y: sy / area, area});
     }
+    // المربعات السوداء أكبر من الدوائر المظللة: نجرب أولًا بالمرشحين الكبار فقط (حتى لا تزاحمها الدوائر)، ثم بالكل
+    const big = Math.max(0, ...comps.map(c => c.area)) * 0.5;
+    return pickMarkers(comps.filter(c => c.area >= big), w, h, MARK, G) || pickMarkers(comps, w, h, MARK, G);
+  }
+
+  function pickMarkers(comps, w, h, MARK, G) {
     // لكل ركن: أقرب 5 مرشحين، ثم نختار التركيبة الأفضل (مساحات متقاربة + شكل رباعي محدّب منطقي)
     const corners = [[0, 0], [w, 0], [0, h], [w, h]], diag = Math.hypot(w, h);
     const cand = corners.map(([cx, cy]) => comps.map((c, k) => ({k, d: Math.hypot(c.x - cx, c.y - cy)}))
       .filter(o => o.d < diag * 0.5).sort((a, b) => a.d - b.d).slice(0, 5).map(o => o.k));
     if (cand.some(a => !a.length)) return null;
     const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-    let best = null, bs = -Infinity;
+    const found = [];
     for (const a of cand[0]) for (const b of cand[1]) for (const c of cand[2]) for (const d of cand[3]) {
       if (new Set([a, b, c, d]).size < 4) continue;
       const q = [comps[a], comps[b], comps[c], comps[d]];
@@ -184,11 +197,13 @@
       if (!sg.every(v => v === sg[0] && v !== 0)) continue;
       // كل زاوية داخلية بين 55° و125° (ورقة مستطيلة مصوّرة بميل معقول)
       if (!ring.every((p, i) => { const a = ring[(i + 3) % 4], c = ring[(i + 1) % 4], ux = a.x - p.x, uy = a.y - p.y, vx = c.x - p.x, vy = c.y - p.y;
-        const cs = (ux * vx + uy * vy) / (Math.hypot(ux, uy) * Math.hypot(vx, vy)); return Math.abs(cs) < 0.58; })) continue;
+        const cs = (ux * vx + uy * vy) / (Math.hypot(ux, uy) * Math.hypot(vx, vy)); return Math.abs(cs) < 0.42; })) continue;
       const top = Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y), bot = Math.hypot(q[3].x - q[2].x, q[3].y - q[2].y);
       const lef = Math.hypot(q[2].x - q[0].x, q[2].y - q[0].y), rig = Math.hypot(q[3].x - q[1].x, q[3].y - q[1].y);
       const ratio = ((top + bot) / 2) / ((lef + rig) / 2), want = (MARK[1][0] - MARK[0][0]) / (MARK[2][1] - MARK[0][1]);
-      if (ratio < want * 0.6 || ratio > want * 1.6) continue;
+      if (ratio < want * 0.65 || ratio > want * 1.5) continue;
+      // الأضلاع المتقابلة متقاربة في الطول (يرفض تركيبة من مربعات نسختين مختلفتين)
+      if (Math.max(top, bot) / Math.min(top, bot) > 1.4 || Math.max(lef, rig) / Math.min(lef, rig) > 1.4) continue;
       if (Math.min(top, bot, lef, rig) < Math.sqrt(mx) * 8) continue;
       // حجم المربع يجب أن يناسب حجم الإطار (8 ملم من 182 ملم) والإطار يغطي جزءًا معقولًا من الصورة
       const side = q.reduce((t, m) => t + Math.sqrt(m.area), 0) / 4, rel = side / ((top + bot) / 2), wantRel = G.MK / (MARK[1][0] - MARK[0][0]);
@@ -196,9 +211,9 @@
       if ((top + bot) * (lef + rig) / 4 < w * h * 0.15) continue;
       // النقاط: مساحة الإطار (الأكبر أفضل) مع عقوبة لاختلاف المساحات والنسبة
       const score = (top + bot) * (lef + rig) / (w * h) - 0.15 * Math.log(mx / mn) - 0.5 * Math.abs(Math.log(ratio / want));
-      if (score > bs) { bs = score; best = q; }
+      found.push({q, score});
     }
-    return best;
+    return found.length ? found.sort((a, c) => c.score - a.score).slice(0, 8).map(f => f.q) : null;
   }
 
   // تحويل منظوري من إحداثيات الورقة (ملم) إلى بكسلات الصورة
@@ -219,9 +234,24 @@
   }
 
   function readGray(g, w, h, ex) {
-    const G = geo(ex), MARK = G.MARK, b = binarize(g, w, h), mk = findMarkers(b, w, h, G);
-    if (!mk) return {error: 'لم أجد المربعات السوداء الأربعة. صوّر الورقة كاملة من الأعلى وفي إضاءة جيدة.'};
-    const map = homography(MARK, mk.map(m => [m.x, m.y]));
+    const G = geo(ex), MARK = G.MARK, b = binarize(g, w, h), quads = findMarkers(b, w, h, G);
+    if (!quads) return {error: 'لم أجد المربعات السوداء الأربعة. صوّر الورقة كاملة من الأعلى وفي إضاءة جيدة.'};
+    // من بين الأطر المحتملة نختار الذي تقع دوائر الأسئلة المطبوعة فيه على أماكنها
+    const lo0 = layout(ex), ringFit = m => {
+      let hit = 0, n = 0;
+      lo0.qs.forEach(q => q.opts.forEach(p => { for (let a = 0; a < 12; a++) {
+        const [x, y] = m(p.x + BUB / 2 * Math.cos(a * Math.PI / 6), p.y + BUB / 2 * Math.sin(a * Math.PI / 6)), xi = Math.round(x), yi = Math.round(y); n++;
+        if (xi < 1 || yi < 1 || xi >= w - 1 || yi >= h - 1) continue;
+        if (b[yi * w + xi] || b[yi * w + xi + 1] || b[yi * w + xi - 1] || b[(yi + 1) * w + xi] || b[(yi - 1) * w + xi]) hit++;
+      } }));
+      return hit / n;
+    };
+    // عدد الدوائر المظللة في الإطار: لو صُوّرت ورقة فيها نسختان غير مقصوصتين نختار النسخة المظللة
+    const filled = m => { let c = 0; lo0.qs.forEach(q => q.opts.forEach(p => { const [x, y] = m(p.x, p.y), xi = Math.round(x), yi = Math.round(y);
+      if (xi > 0 && yi > 0 && xi < w && yi < h && b[yi * w + xi]) c++; })); return c; };
+    const cands = quads.map(q => { const mp = homography(MARK, q.map(m => [m.x, m.y])); return {q, mp, f: quads.length > 1 ? ringFit(mp) : 1, d: quads.length > 1 ? filled(mp) : 0}; });
+    const bestF = Math.max(...cands.map(c => c.f)), win = cands.filter(c => c.f >= bestF - 0.05).sort((a, c) => c.d - a.d)[0];
+    const mk = win.q, map = win.mp;
     const pxPerMm = Math.hypot(mk[1].x - mk[0].x, mk[1].y - mk[0].y) / (MARK[1][0] - MARK[0][0]);
     const rad = Math.max(1.5, BUB * 0.3 * pxPerMm);
     const dark = (p) => {
