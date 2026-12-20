@@ -92,7 +92,7 @@ function route() {
 
 function home() {
   const VALUES = [['🕌','الإيمان','نعتز بقيمنا الإسلامية'],['🎯','الإتقان','نتقن العمل ونسعى للتميز'],['🤝','الاحترام','نحترم الجميع ونقدّر الاختلاف'],['🛡️','الأمانة','الصدق والنزاهة في كل عمل'],['📚','التعلم المستمر','نتعلم مدى الحياة'],['🌍','المسؤولية','نخدم مجتمعنا ووطننا']];
-  app.innerHTML = `<section class="hero reveal"><img class="glow" src="logo.png" alt="شعار المدرسة"><h2>مرحبًا بك في منصة التصحيح الإلكتروني</h2>
+  app.innerHTML = `<section class="hero reveal"><img class="glow" src="logo.png?v=3" alt="شعار المدرسة"><h2>مرحبًا بك في منصة التصحيح الإلكتروني</h2>
   <p>صوّر ورقة الطالب، والمنصة تصحح وتحلل وتستخرج النتائج في ثوانٍ</p><span class="motto">شعارنا: لنتقن فن الحياة</span></section>
   <div class="sec-title"><h2>المواد الدراسية</h2></div>
   <div class="grid">${db.subjects.map((s, i) => {
