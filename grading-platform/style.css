@@ -177,3 +177,9 @@ main{max-width:1240px}
 .lerr{color:var(--bad);min-height:1.4em;font-size:14px;margin:8px 0}
 body.locked footer small{display:none}
 body.ro .own{display:none!important}
+/* v7: التصحيح الحقيقي */
+.note.bad{background:var(--badb);border-color:var(--bad);color:var(--bad)}
+.note.warn{background:var(--warnb);border-color:var(--warn)}
+.fix{background:var(--warnb);border-radius:10px;padding:10px;margin:8px 0}
+.fix .krow{margin-top:6px}.kb.x{width:auto;padding:0 10px;font-size:12px}
+.scan img{max-height:70vh}

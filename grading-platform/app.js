@@ -191,13 +191,22 @@ function examPage(id, tab) {
   ({grade: gradeTab, results: resultsTab, stats: statsTab, analysis: analysisTab})[tab](ex, $('#tab'));
 }
 
-function demoAnswers(ex) {
-  return ex.key.map(k => { const r = Math.random(); return r < 0.03 ? -2 : r < 0.75 ? k : Math.floor(Math.random() * ex.opts); });
+/* رقم الطالب في ورقة التظليل: عدد الخانات حسب أطول رقم في كشف المادة */
+function idDigitsFor(ex) {
+  if (ex.idDigits) return ex.idDigits;
+  const ln = Math.max(0, ...(db.rosters[ex.subjectId] || []).map(r => String(r.num).trim().length));
+  return Math.min(8, Math.max(4, ln || 6));
 }
-function pickStudent(ex) {
-  const roster = (db.rosters[ex.subjectId] || []).filter(r => !ex.sections.length || ex.sections.includes(r.section));
-  const done = new Set(ex.results.filter(r => !r.demo).map(r => r.num));
-  return roster.find(r => !done.has(r.num)) || roster[Math.floor(Math.random() * roster.length)] || {num: '—', name: 'طالب (مثال)', section: ex.sections[0] || '—'};
+function rosterOf(ex) { return (db.rosters[ex.subjectId] || []).filter(r => !ex.sections.length || ex.sections.includes(r.section)); }
+function findStudent(ex, id) {
+  if (!/^\d+$/.test(id)) return null;
+  return rosterOf(ex).find(r => String(r.num).trim() === id || Number(r.num) === Number(id)) || null;
+}
+function printSheet(ex, isKey) {
+  if (!ex.idDigits) { ex.idDigits = idDigitsFor(ex); save(); }
+  const s = db.subjects.find(x => x.id === ex.subjectId) || {name: ''};
+  const w = window.open('', '_blank'); if (!w) return alert('اسمح للمتصفح بفتح النوافذ المنبثقة لطباعة الورقة.');
+  w.document.write(OMR.sheetHTML(ex, (isKey ? 'نموذج الإجابة · ' : '') + s.name, new URL('logo.png', location.href).href)); w.document.close();
 }
 function bubblesHTML(ex, ans) {
   return `<div class="bubbles">${ans.map((a, i) => a === -2 ? `<div class="bub f">${i + 1}: مراجعة</div>` : `<div class="bub ${a === ex.key[i] ? 'c' : 'w'}">${i + 1}: ${a >= 0 ? L[a] : '—'}</div>`).join('')}</div>`;
@@ -239,37 +248,116 @@ function openCamera(onShot) {
   m.querySelector('#snap').onclick = () => { const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); close(); onShot(c.toDataURL('image/jpeg', .85)); };
 }
 
+/* قراءة صورة ورقة بالتظليل الفعلي */
+async function scanSheet(ex, src) {
+  try { return await OMR.readImage(src, {...ex, idDigits: idDigitsFor(ex)}); }
+  catch (e) { return {error: 'تعذّر فتح الصورة. جرّب صورة أخرى.'}; }
+}
+// رسم النتيجة فوق صورة الورقة: أخضر صحيح، أحمر خطأ (والصحيح بإطار أخضر)، برتقالي للمراجعة
+function overlay(ex, res, ans) {
+  const c = res.canvas, g = c.getContext('2d'), r = res.rad * 1.9;
+  g.lineWidth = Math.max(2, r / 4);
+  res.pts.forEach((row, i) => {
+    const a = ans[i], k = ex.key[i];
+    const ring = (o, col) => { const [x, y] = row[o]; g.strokeStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); };
+    if (a === -2) row.forEach((_, o) => ring(o, '#e67e00'));
+    else if (a === k) ring(a, '#1d9b3c');
+    else { if (a >= 0) ring(a, '#d22'); if (row[k]) ring(k, '#1d9b3c'); }
+  });
+  return c.toDataURL('image/jpeg', .8);
+}
+
 function gradeTab(ex, el) {
-  el.innerHTML = `<div class="step"><div class="sn">1</div><div class="sb"><h3>نموذج الإجابة</h3>
+  const queue = []; // أوراق الدفعة التي تحتاج مراجعة
+  el.innerHTML = `<div class="step"><div class="sn">1</div><div class="sb"><h3>ورقة التظليل</h3>
+  <p class="mut">اطبع الورقة الموحّدة لهذا الاختبار (${ex.q} سؤالًا × ${ex.opts} بدائل، رقم الطالب ${idDigitsFor(ex)} خانات) وصوّرها بعد الحل. لا تُصغّر الطباعة.</p>
+  <div class="row"><button class="btn gold" id="prt">🖨️ طباعة ورقة التظليل</button><button class="btn light" id="prtK">🖨️ ورقة لنموذج الإجابة</button></div></div></div>
+  <div class="step"><div class="sn">2</div><div class="sb"><h3>نموذج الإجابة</h3>
   <p class="mut">أدخله مرة واحدة قبل التصحيح، والمنصة تصحح كل الأوراق على أساسه.</p>
   <div class="keyview">${ex.key.map((a, i) => `<span><small>${i + 1}</small>${L[a]}</span>`).join('')}</div>
   <div class="row" style="margin-top:10px"><button class="btn light" id="editKey">✏️ إدخال / تعديل بالكتابة</button>
-  <label class="btn light" style="margin:0">📷 تصوير ورقة النموذج المظللة<input type="file" id="keyCam" accept="image/*" hidden></label></div></div></div>
-  <div class="step"><div class="sn">2</div><div class="sb"><h3>تصحيح أوراق الطلاب</h3>
+  <button class="btn light" id="keyCam">📷 تصوير ورقة النموذج المظللة</button></div></div></div>
+  <div class="step"><div class="sn">3</div><div class="sb"><h3>تصحيح أوراق الطلاب</h3>
   <div class="choices"><button class="choice" id="cam"><span>📷</span><b>صوّر ورقة</b><small>تفتح الكاميرا على الجوال أو الآيباد أو الماك، والدرجة تظهر فورًا</small></button>
   <label class="choice"><span>🗂️</span><b>تصحيح دفعة واحدة</b><small>اختر صور كل الأوراق مرة واحدة، فتُصحَّح تباعًا</small><input type="file" id="batch" accept="image/*" multiple hidden></label></div>
-  <p class="mut" style="font-size:13px">السؤال المظلل بأكثر من خيار أو غير الواضح يُعلَّم «مراجعة» ولا يُخمَّن. قراءة التظليل الفعلية تعمل مع ورقة التظليل الموحّدة (المرحلة الثانية)، والدرجة الظاهرة الآن للعرض.</p></div></div>
+  <p class="mut" style="font-size:13px">السؤال المظلل بأكثر من خيار أو غير الواضح يُعلَّم «مراجعة» ولا يُخمَّن، وتختار أنت الإجابة بنظرة على الصورة.</p></div></div>
   <div id="out"></div>`;
+  const out = $('#out');
+  $('#prt').onclick = () => printSheet(ex);
+  $('#prtK').onclick = () => printSheet(ex, true);
   $('#editKey').onclick = () => keyEditor(ex, () => gradeTab(ex, el));
-  $('#keyCam').onchange = () => alert('تم استلام الصورة. قراءة نموذج الإجابة من الورقة المظللة تُفعَّل مع ورقة التظليل الموحّدة في المرحلة الثانية، واستخدم الآن الإدخال بالكتابة.');
-  $('#cam').onclick = () => openCamera(src => {
-    const st = pickStudent(ex), ans = demoAnswers(ex);
-    const rec = {num: st.num, name: st.name, section: st.section, ans, essay: 0, demo: true};
-    const sc = score(ex, rec);
-    $('#out').innerHTML = `<div class="card"><div class="scan"><img src="${src}"><div class="badge">${sc.mcq} / ${ex.q * ex.mark}</div></div>
-    <h3>${esc(st.name)} <small>(${esc(st.num)} · ${esc(st.section)})</small></h3>
-    <p>صحيح ${sc.correct} من ${ex.q}${sc.flags ? ` · <span class="pill warn">${sc.flags} سؤال للمراجعة</span>` : ''}</p>${bubblesHTML(ex, ans)}
-    <label>درجة المقالي (من ${ex.essayMax})</label><input id="ess" type="number" min="0" max="${ex.essayMax}" step="0.5" value="0" style="max-width:140px">
-    <div class="row" style="margin-top:10px"><button class="btn" id="sv">✔ حفظ والانتقال للورقة التالية</button></div></div>`;
-    $('#out').scrollIntoView({behavior: 'smooth'});
-    $('#sv').onclick = () => { rec.essay = Math.min(+$('#ess').value || 0, ex.essayMax); upsert(ex, rec); $('#out').innerHTML = `<div class="note">تم حفظ درجة ${esc(st.name)}.</div>`; $('#cam').click(); };
+  $('#keyCam').onclick = () => openCamera(async src => {
+    out.innerHTML = '<div class="note">⏳ جاري قراءة النموذج…</div>';
+    const res = await scanSheet(ex, src);
+    if (res.error) return out.innerHTML = `<div class="note bad">${esc(res.error)}</div>`;
+    const miss = res.ans.map((a, i) => a < 0 ? i + 1 : 0).filter(Boolean);
+    ex.key = res.ans.map((a, i) => a >= 0 ? a : ex.key[i]); save();
+    if (miss.length) { alert(`تمت قراءة النموذج. الأسئلة ${miss.join('، ')} غير واضحة أو فارغة، حدّد إجابتها الآن.`); keyEditor(ex, () => gradeTab(ex, el)); }
+    else { gradeTab(ex, el); $('#out').innerHTML = '<div class="note">✔ تمت قراءة نموذج الإجابة من الورقة. راجعه في الخطوة 2.</div>'; }
   });
-  $('#batch').onchange = e => {
-    const files = [...e.target.files]; if (!files.length) return;
-    const recs = files.map(() => { const st = pickStudent(ex); const rec = {num: st.num, name: st.name, section: st.section, ans: demoAnswers(ex), essay: 0, demo: true}; upsert(ex, rec); return rec; });
-    $('#out').innerHTML = `<div class="card"><h3>تم تصحيح ${files.length} ورقة <span class="pill warn">توضيحي</span></h3><div class="tbl"><table><tr><th>#</th><th>رقم الطالب</th><th>الاسم</th><th>الشعبة</th><th>الاختيار من متعدد</th><th>ملاحظة</th></tr>
-    ${recs.map((r, i) => { const sc = score(ex, r); return `<tr><td>${i + 1}</td><td>${esc(r.num)}</td><td>${esc(r.name)}</td><td>${esc(r.section)}</td><td>${sc.mcq} / ${ex.q * ex.mark}</td><td>${sc.flags ? `<span class="pill warn">${sc.flags} للمراجعة</span>` : '<span class="pill ok">سليم</span>'}</td></tr>`; }).join('')}</table></div>
-    <p><a href="#/e/${ex.id}/results">عرض كل النتائج ←</a></p></div>`;
+
+  // بطاقة مراجعة ورقة واحدة
+  const review = (src, res, next) => {
+    const ans = res.ans.slice();
+    let st = res.idOk ? findStudent(ex, res.id) : null;
+    const draw = () => {
+      const rec = {ans}, sc = score(ex, rec), flagged = ans.map((a, i) => a === -2 ? i : -1).filter(i => i >= 0);
+      const roster = rosterOf(ex), done = new Set(ex.results.map(r => String(r.num)));
+      out.innerHTML = `<div class="card"><div class="scan"><img src="${overlay(ex, res, ans)}"><div class="badge">${sc.mcq} / ${ex.q * ex.mark}</div></div>
+      ${st ? `<h3>${esc(st.name)} <small>(${esc(st.num)} · ${esc(st.section)})</small></h3>`
+        : `<div class="note warn">${res.idOk ? `الرقم المظلل <b>${esc(res.id)}</b> غير موجود في كشف الشعب.` : `رقم الطالب غير واضح (${esc(res.id)}).`} اختر الطالب:</div>
+        <select id="who"><option value="">— اختر الطالب —</option>${roster.map(r => `<option value="${esc(r.num)}">${done.has(String(r.num)) ? '✔ ' : ''}${esc(r.num)} · ${esc(r.name)} · ${esc(r.section)}</option>`).join('')}</select>`}
+      <p>صحيح ${sc.correct} من ${ex.q}${flagged.length ? ` · <span class="pill warn">${flagged.length} سؤال للمراجعة</span>` : ''}</p>
+      ${flagged.length ? `<div class="fix"><b>اختر إجابة كل سؤال للمراجعة كما تراه في الصورة:</b>${flagged.map(i => `<div class="krow"><span>${i + 1}</span>${L.slice(0, ex.opts).map((l, o) => `<button class="kb" data-q="${i}" data-o="${o}">${l}</button>`).join('')}<button class="kb x" data-q="${i}" data-o="-1">فارغ/ملغى</button></div>`).join('')}</div>` : ''}
+      ${bubblesHTML(ex, ans)}
+      <label>درجة المقالي (من ${ex.essayMax})</label><input id="ess" type="number" min="0" max="${ex.essayMax}" step="0.5" value="0" style="max-width:140px">
+      <div class="row" style="margin-top:10px"><button class="btn" id="sv">✔ حفظ ${next ? 'والتالي' : 'والانتقال للورقة التالية'}</button>${next ? '<button class="btn light" id="skip">تخطي</button>' : ''}</div></div>`;
+      out.scrollIntoView({behavior: 'smooth'});
+      out.querySelectorAll('.fix .kb').forEach(b => b.onclick = () => { ans[+b.dataset.q] = +b.dataset.o; draw(); });
+      const who = $('#who'); if (who) who.onchange = () => { st = roster.find(r => String(r.num) === who.value) || null; draw(); };
+      $('#sv').onclick = () => {
+        if (!st) return alert('اختر الطالب أولًا.');
+        if (ans.includes(-2) && !confirm('ما زالت هناك أسئلة للمراجعة، وستُحسب خطأ حتى تعدّلها. حفظ؟')) return;
+        if (ex.results.some(r => String(r.num) === String(st.num)) && !confirm(`${st.name} له نتيجة محفوظة. استبدالها؟`)) return;
+        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: ans.slice(), essay: Math.min(+$('#ess').value || 0, ex.essayMax)});
+        if (next) return next();
+        out.innerHTML = `<div class="note">✔ تم حفظ درجة ${esc(st.name)}.</div>`; $('#cam').click();
+      };
+      if (next) $('#skip').onclick = next;
+    };
+    draw();
+  };
+
+  $('#cam').onclick = () => openCamera(async src => {
+    out.innerHTML = '<div class="note">⏳ جاري قراءة الورقة…</div>';
+    const res = await scanSheet(ex, src);
+    if (res.error) { out.innerHTML = `<div class="card"><div class="note bad">${esc(res.error)}</div><img src="${src}" style="max-width:100%;max-height:40vh;border-radius:12px"><div class="row" style="margin-top:10px"><button class="btn" id="again">📷 إعادة التصوير</button></div></div>`; $('#again').onclick = () => $('#cam').click(); return; }
+    review(src, res);
+  });
+
+  $('#batch').onchange = async e => {
+    const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+    const rows = [];
+    for (let i = 0; i < files.length; i++) {
+      out.innerHTML = `<div class="note">⏳ جاري تصحيح الورقة ${i + 1} من ${files.length}…</div>`;
+      const src = URL.createObjectURL(files[i]), res = await scanSheet(ex, src);
+      const st = !res.error && res.idOk ? findStudent(ex, res.id) : null;
+      const dup = st && ex.results.some(r => String(r.num) === String(st.num));
+      if (!res.error && st && !dup && !res.ans.includes(-2)) {
+        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: res.ans, essay: 0});
+        rows.push({f: files[i].name, st, sc: score(ex, {ans: res.ans}), ok: true});
+      } else {
+        const why = res.error ? 'لم تُقرأ' : !st ? 'رقم الطالب' : dup ? 'محفوظ سابقًا' : 'أسئلة للمراجعة';
+        rows.push({f: files[i].name, st, why, ok: false});
+        if (!res.error) queue.push({src, res});
+      }
+    }
+    const summary = `<div class="card"><h3>تم تصحيح ${rows.filter(r => r.ok).length} من ${files.length} ورقة تلقائيًا</h3><div class="tbl"><table><tr><th>#</th><th>الملف</th><th>الطالب</th><th>الاختيار من متعدد</th><th>الحالة</th></tr>
+    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td><small>${esc(r.f)}</small></td><td>${r.st ? esc(r.st.name) : '—'}</td><td>${r.ok ? `${r.sc.mcq} / ${ex.q * ex.mark}` : '—'}</td><td>${r.ok ? '<span class="pill ok">حُفظت</span>' : `<span class="pill warn">${r.why}</span>`}</td></tr>`).join('')}</table></div>
+    ${queue.length ? `<button class="btn gold" id="rv">مراجعة ${queue.length} ورقة الآن</button>` : ''} <a href="#/e/${ex.id}/results">عرض كل النتائج ←</a><p class="mut" style="font-size:13px">درجات المقالي تُدخل من تبويب النتائج.</p></div>`;
+    out.innerHTML = summary;
+    const nextQ = () => { const it = queue.shift(); if (!it) { out.innerHTML = `<div class="note">✔ انتهت مراجعة الدفعة. <a href="#/e/${ex.id}/results">عرض النتائج ←</a></div>`; return; } review(it.src, it.res, nextQ); };
+    if (queue.length) $('#rv').onclick = nextQ;
   };
 }
 
