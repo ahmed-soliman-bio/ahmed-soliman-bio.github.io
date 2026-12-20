@@ -64,14 +64,20 @@ function stats(ex, rows) {
   return {n: s.length, avg: tot.reduce((a, b) => a + b, 0) / s.length, hi: Math.max(...tot), lo: Math.min(...tot), pass: s.filter(x => x.pct >= PASS).length / s.length, max: s[0].max, list: s};
 }
 function qAnalysis(ex, rows) {
+  // معامل التمييز: الفرق بين نسبة الصحيح في أعلى 27% وأدنى 27% من الطلاب
+  const ranked = rows.slice().sort((a, b) => score(ex, b).total - score(ex, a).total);
+  const g = rows.length >= 4 ? Math.max(1, Math.round(rows.length * 0.27)) : 0, up = ranked.slice(0, g), dn = ranked.slice(-g);
   return ex.key.map((k, qi) => {
     const counts = Array(ex.opts).fill(0); let c = 0, flag = 0, blank = 0;
     rows.forEach(r => { const a = r.ans[qi]; if (a === k) c++; if (a >= 0) counts[a]++; else if (a === -2) flag++; else blank++; });
     let wrong = -1, wc = 0;
     counts.forEach((n, o) => { if (o !== k && n > wc) { wc = n; wrong = o; } });
-    return {q: qi + 1, key: k, pct: rows.length ? c / rows.length : 0, wrong, wrongPct: rows.length ? wc / rows.length : 0, flag};
+    const pc = arr => arr.filter(r => r.ans[qi] === k).length / arr.length;
+    return {q: qi + 1, key: k, pct: rows.length ? c / rows.length : 0, wrong, wrongPct: rows.length ? wc / rows.length : 0, flag, D: g ? pc(up) - pc(dn) : null};
   });
 }
+const diffLabel = p => p >= .85 ? ['سهل جدًا', 'ok'] : p >= .6 ? ['سهل', 'ok'] : p >= .3 ? ['متوسط', ''] : ['صعب', 'bad'];
+const discLabel = D => D === null ? ['—', ''] : D >= .4 ? ['ممتاز', 'ok'] : D >= .3 ? ['جيد', 'ok'] : D >= .2 ? ['مقبول', 'warn'] : D >= 0 ? ['ضعيف – يُراجع', 'bad'] : ['سالب – راجع النموذج', 'bad'];
 const secRows = (ex, sec) => ex.results.filter(r => !sec || r.section === sec);
 
 /* ---------- التوجيه ---------- */
@@ -82,6 +88,7 @@ function route() {
   const [, page, id, tab] = location.hash.split('/');
   if (page === 's') return subjectPage(id);
   if (page === 'e') return examPage(id, tab || 'grade');
+  if (page === 'st') return studentPage(decodeURIComponent(id));
   home();
 }
 
@@ -102,8 +109,9 @@ function home() {
   <div class="values">${VALUES.map((v, i) => `<div class="val reveal" style="animation-delay:${i * .08}s"><span>${v[0]}</span><b>${v[1]}</b><small>${v[2]}</small></div>`).join('')}</div>
   <blockquote class="quote reveal">«المعيار الحقيقي لنجاح المعلم ليس الدرجة التي يحصل عليها طلابه، إنما هو تأثرهم بشخصيته، واقتداؤهم بفضائله»<cite>الدكتور محمد الرشيد – رحمه الله –</cite></blockquote></div>
   <aside class="side"><div class="sched reveal"><div class="sh"><span>📅</span><div><b>جدول الاختبارات النهائية</b><small>الفصل الدراسي الأول 2027</small></div></div>
-  ${db.subjects.slice(0, 4).map(s => `<div class="srow"><span>${esc(s.icon)} ${esc(s.name)}</span><i class="sk"></i></div>`).join('')}
-  <div class="soonb">قريبًا</div><p>سيُعلن الجدول هنا فور اعتماده</p></div></aside></div>`;
+  ${schedHTML()}${EDIT ? '<button class="btn sm light" id="editSched" style="margin-top:10px">✏️ تعديل الجدول</button>' : ''}</div></aside></div>`;
+  tickCountdown();
+  EDIT && ($('#editSched').onclick = schedEditor);
   EDIT && ($('#addSubj').onclick = () => {
     const name = prompt('اسم المادة الجديدة:'); if (!name) return;
     const id = uid(); db.subjects.push({id, name: name.trim(), icon: '📘'}); db.rosters[id] = []; save(); home();
@@ -124,7 +132,14 @@ function subjectPage(id) {
     const st = stats(e, e.results);
     return `<div class="item"><div><b>${esc(e.name)}</b><br><small>${e.q} سؤالًا · ${e.sections.join('، ')} · ${st.n} ورقة مصححة</small></div><a class="btn sm" href="#/e/${e.id}">فتح</a></div>`;
   }).join('') : '<p>لا توجد اختبارات بعد.</p>'}</div>
-  <h3>كشف الطلاب</h3><p><small>${roster.length} طالبًا في ${secs.length} شعب (${secs.join('، ') || '—'}). الكشف: عمود رقم الطالب، الاسم الرباعي، الشعبة.</small></p>`;
+  <h3>كشف الطلاب</h3><p><small>${roster.length} طالبًا في ${secs.length} شعب (${secs.join('، ') || '—'}). الكشف: عمود رقم الطالب، الاسم الرباعي، الشعبة.</small></p>
+  <input id="stq" placeholder="🔎 ابحث باسم الطالب أو رقمه لفتح ملفه" style="max-width:420px"><div id="stl" class="card list" style="display:none"></div>`;
+  $('#stq').oninput = e => {
+    const q = e.target.value.trim(), box = $('#stl');
+    const hits = q ? roster.filter(r => r.name.includes(q) || String(r.num).includes(q)).slice(0, 12) : [];
+    box.style.display = hits.length ? '' : 'none';
+    box.innerHTML = hits.map(r => `<div class="item"><div><b>${esc(r.name)}</b><br><small>${esc(r.num)} · ${esc(r.section)}</small></div><a class="btn sm" href="#/st/${encodeURIComponent(r.num)}">ملف الطالب</a></div>`).join('');
+  };
   if (!EDIT) return;
   $('#newEx').onclick = () => newExam(s, secs);
   $('#rosterF').onchange = e => readRoster(e.target.files[0], s.id);
@@ -183,10 +198,11 @@ function examPage(id, tab) {
   const T = {grade: '📷 التصحيح', results: '📋 النتائج', stats: '📊 الإحصائيات', analysis: '🔍 تحليل الأسئلة'};
   if (!EDIT) { delete T.grade; if (tab === 'grade') tab = 'results'; }
   app.innerHTML = `<div class="crumb"><a href="#/">الرئيسية</a> › <a href="#/s/${s.id}">${esc(s.name)}</a> › ${esc(ex.name)}</div>
-  <div class="row" style="justify-content:space-between"><h2>${esc(ex.name)}</h2><div class="row"><button class="btn gold" id="xl">⬇️ تصدير Excel</button>${EDIT ? '<button class="btn light" id="delEx">🗑️ حذف الاختبار</button>' : ''}</div></div>
+  <div class="row" style="justify-content:space-between"><h2>${esc(ex.name)}</h2><div class="row"><button class="btn gold" id="xl">⬇️ تصدير Excel</button><button class="btn" id="rep">🖨️ تقرير الإدارة PDF</button>${EDIT ? '<button class="btn light" id="delEx">🗑️ حذف الاختبار</button>' : ''}</div></div>
   <p><small>${ex.q} سؤالًا × ${ex.opts} بدائل · درجة السؤال ${ex.mark} · المقالي ${ex.essayMax} · الشعب: ${ex.sections.join('، ')}</small></p>
   <div class="tabs">${Object.entries(T).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" onclick="location.hash='#/e/${ex.id}/${k}'">${t}</button>`).join('')}</div><div id="tab"></div>`;
   $('#xl').onclick = () => exportXL(ex, s);
+  $('#rep').onclick = () => adminReport(ex, s);
   if (EDIT) $('#delEx').onclick = () => { if (confirm(`حذف «${ex.name}» ونتائجه نهائيًا؟`)) { db.exams = db.exams.filter(x => x.id !== ex.id); save(); location.hash = '#/s/' + s.id; } };
   ({grade: gradeTab, results: resultsTab, stats: statsTab, analysis: analysisTab})[tab](ex, $('#tab'));
 }
@@ -368,11 +384,12 @@ function secSelect(ex, cur) {
 function resultsTab(ex, el, sec = '') {
   const rows = secRows(ex, sec).map(r => ({r, s: score(ex, r)})).sort((a, b) => b.s.total - a.s.total);
   el.innerHTML = `<div class="row" style="margin-bottom:10px">${secSelect(ex, sec)}<small>${rows.length} طالبًا · درجة المقالي قابلة للتعديل مباشرة</small></div>
-  <div class="tbl"><table><tr><th>رقم الطالب</th><th>الاسم الرباعي</th><th>الشعبة</th><th>اختيار من متعدد</th><th>المقالي</th><th>المجموع</th><th>النسبة</th><th>الحالة</th></tr>
-  ${rows.map(({r, s}) => `<tr><td>${esc(r.num)}</td><td>${esc(r.name)}</td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
+  <div class="tbl"><table><tr><th>رقم الطالب</th><th>الاسم الرباعي</th><th>الشعبة</th><th>اختيار من متعدد</th><th>المقالي</th><th>المجموع</th><th>النسبة</th><th>الحالة</th><th>ولي الأمر</th></tr>
+  ${rows.map(({r, s}) => `<tr><td>${esc(r.num)}</td><td><a href="#/st/${encodeURIComponent(r.num)}">${esc(r.name)}</a></td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
   <td><input class="ess" ${EDIT ? '' : 'disabled'} type="number" min="0" max="${ex.essayMax}" step="0.5" value="${s.essay}" data-n="${esc(r.num)}"></td><td><b>${s.total}</b> / ${s.max}</td><td>${Math.round(s.pct * 100)}%</td>
-  <td>${s.pct >= TOP ? '<span class="pill ok">متفوق</span>' : s.pct < PASS ? '<span class="pill bad">علاجي</span>' : s.pct < WEAK ? '<span class="pill warn">متابعة</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="8">لا توجد نتائج بعد.</td></tr>'}</table></div>`;
+  <td>${s.pct >= TOP ? '<span class="pill ok">متفوق</span>' : s.pct < PASS ? '<span class="pill bad">علاجي</span>' : s.pct < WEAK ? '<span class="pill warn">متابعة</span>' : ''}</td><td><button class="btn sm light card1" data-n="${esc(r.num)}" title="بطاقة نتيجة لولي الأمر">📤 بطاقة</button></td></tr>`).join('') || '<tr><td colspan="9">لا توجد نتائج بعد.</td></tr>'}</table></div>`;
   $('#sec').onchange = e => resultsTab(ex, el, e.target.value);
+  el.querySelectorAll('.card1').forEach(b => b.onclick = () => parentCard(ex, ex.results.find(x => x.num === b.dataset.n)));
   el.querySelectorAll('.ess').forEach(i => i.onchange = () => {
     const r = ex.results.find(x => x.num === i.dataset.n); r.essay = Math.max(0, Math.min(+i.value || 0, ex.essayMax)); save(); resultsTab(ex, el, sec);
   });
@@ -408,13 +425,174 @@ function analysisTab(ex, el, sec = '') {
   const qa = qAnalysis(ex, secRows(ex, sec));
   const perSec = ex.sections.map(sc => qAnalysis(ex, secRows(ex, sc)));
   el.innerHTML = `<div class="row" style="margin-bottom:10px">${secSelect(ex, sec)}<small>الأسئلة التي تقل نسبة إجابتها الصحيحة عن 50% باللون الأحمر.</small></div>
+  ${(() => { const bad = qa.filter(q => q.D !== null && q.D < .2); return `<div class="kpis"><div class="kpi"><b>${qa.filter(q => q.pct < .3).length}</b><span>أسئلة صعبة (أقل من 30%)</span></div><div class="kpi"><b>${qa.filter(q => q.pct >= .85).length}</b><span>أسئلة سهلة جدًا</span></div><div class="kpi"><b>${qa.filter(q => q.D >= .3).length}</b><span>أسئلة مميِّزة جيدًا</span></div><div class="kpi"><b>${bad.length}</b><span>أسئلة تحتاج مراجعة صياغتها</span></div></div>
+  <div class="note"><b>معامل الصعوبة</b> = نسبة من أجاب صحيحًا. <b>معامل التمييز</b> = نسبة الصحيح عند أعلى 27% من الطلاب ناقص نسبته عند أدنى 27%؛ 0.4 فأكثر ممتاز، وأقل من 0.2 يعني أن السؤال لا يفرّق بين المتمكن وغيره${bad.length ? ` (راجع: ${bad.map(q => 'س' + q.q).join('، ')})` : ''}.</div>`; })()}
   <div class="card"><h3>نسبة الإجابة الصحيحة لكل سؤال حسب الشعبة</h3><canvas id="c3" height="110"></canvas></div>
   <h3>أكثر بديل خاطئ اختاره الطلاب (لاكتشاف المفاهيم الخاطئة)</h3>
-  <div class="tbl"><table><tr><th>السؤال</th><th>الإجابة الصحيحة</th><th>نسبة الصحيح</th>${ex.sections.map(s => `<th>${esc(s)}</th>`).join('')}<th>أكثر بديل خاطئ</th><th>نسبة اختياره</th><th>للمراجعة</th></tr>
+  <div class="tbl"><table><tr><th>السؤال</th><th>الإجابة الصحيحة</th><th>نسبة الصحيح</th>${ex.sections.map(s => `<th>${esc(s)}</th>`).join('')}<th>الصعوبة</th><th>التمييز</th><th>أكثر بديل خاطئ</th><th>نسبة اختياره</th><th>للمراجعة</th></tr>
   ${qa.map((q, i) => `<tr><td>${q.q}</td><td>${L[q.key]}</td><td><div class="row" style="flex-wrap:nowrap"><div class="bar ${q.pct < .5 ? 'low' : ''}"><i style="width:${q.pct * 100}%"></i></div>${Math.round(q.pct * 100)}%</div></td>
-  ${perSec.map(p => `<td>${Math.round(p[i].pct * 100)}%</td>`).join('')}<td>${q.wrong >= 0 ? `<b style="color:var(--bad)">${L[q.wrong]}</b>` : '—'}</td><td>${Math.round(q.wrongPct * 100)}%</td><td>${q.flag || ''}</td></tr>`).join('')}</table></div>`;
+  ${perSec.map(p => `<td>${Math.round(p[i].pct * 100)}%</td>`).join('')}<td><span class="pill ${diffLabel(q.pct)[1]}">${diffLabel(q.pct)[0]}</span></td><td>${q.D === null ? '—' : r1(q.D * 100) / 100} <span class="pill ${discLabel(q.D)[1]}">${discLabel(q.D)[0]}</span></td><td>${q.wrong >= 0 ? `<b style="color:var(--bad)">${L[q.wrong]}</b>` : '—'}</td><td>${Math.round(q.wrongPct * 100)}%</td><td>${q.flag || ''}</td></tr>`).join('')}</table></div>`;
   $('#sec').onchange = e => analysisTab(ex, el, e.target.value);
   chart($('#c3'), {type: 'bar', data: {labels: qa.map(q => 'س' + q.q), datasets: ex.sections.map((sc, i) => ({label: sc, data: perSec[i].map(q => Math.round(q.pct * 100)), backgroundColor: PAL[i % PAL.length]}))}, options: {scales: {y: {max: 100, beginAtZero: true}}}});
+}
+
+/* ---------- ملف الطالب ---------- */
+const pctOf = (ex, r) => score(ex, r).pct;
+function studentRecords(num) {
+  return db.exams.map(ex => ({ex, r: ex.results.find(x => String(x.num) === String(num))})).filter(x => x.r)
+    .sort((a, b) => String(a.ex.date).localeCompare(String(b.ex.date)));
+}
+function studentPage(num) {
+  const recs = studentRecords(num);
+  const info = recs[0]?.r || Object.values(db.rosters).flat().find(r => String(r.num) === String(num));
+  if (!info) return home();
+  const subj = id => db.subjects.find(x => x.id === id) || {name: '', icon: ''};
+  const rows = recs.map(({ex, r}) => {
+    const sc = score(ex, r), peers = secRows(ex, r.section).map(x => score(ex, x).total).sort((a, b) => b - a);
+    return {ex, r, sc, rank: peers.indexOf(sc.total) + 1, of: peers.length, avg: stats(ex, secRows(ex, r.section)).avg / (sc.max || 1)};
+  });
+  const avg = rows.length ? rows.reduce((t, x) => t + x.sc.pct, 0) / rows.length : 0;
+  const last = rows[rows.length - 1], prev = rows[rows.length - 2];
+  const drop = last && prev && prev.sc.pct - last.sc.pct >= .1;
+  // أضعف الأسئلة: أكثر بديل خاطئ اختاره الطالب في الأسئلة التي أخطأ فيها كثير منهم
+  app.innerHTML = `<div class="crumb"><a href="#/">الرئيسية</a> › ملف الطالب</div>
+  <div class="card prof"><div class="av">${esc((info.name || '؟').trim()[0])}</div><div><h2>${esc(info.name)}</h2><small>رقم الطالب ${esc(info.num)} · الشعبة ${esc(info.section)}</small></div></div>
+  ${drop ? `<div class="note bad">⚠️ تراجع مستوى الطالب من ${Math.round(prev.sc.pct * 100)}% إلى ${Math.round(last.sc.pct * 100)}% في آخر اختبار؛ يُنصح بالمتابعة.</div>` : ''}
+  <div class="kpis"><div class="kpi"><b>${rows.length}</b><span>اختبارات مصححة</span></div><div class="kpi"><b>${Math.round(avg * 100)}%</b><span>متوسط الأداء</span></div>
+  <div class="kpi"><b>${rows.length ? Math.round(Math.max(...rows.map(x => x.sc.pct)) * 100) + '%' : '—'}</b><span>أفضل نتيجة</span></div>
+  <div class="kpi"><b>${last ? `${last.rank} / ${last.of}` : '—'}</b><span>ترتيبه في الشعبة (آخر اختبار)</span></div></div>
+  ${rows.length ? `<div class="card"><h3>تطور الأداء مقارنة بمتوسط الشعبة</h3><canvas id="c4" height="110"></canvas></div>` : '<p>لا توجد نتائج مصححة لهذا الطالب بعد.</p>'}
+  <div class="tbl"><table><tr><th>المادة</th><th>الاختبار</th><th>التاريخ</th><th>الدرجة</th><th>النسبة</th><th>متوسط الشعبة</th><th>الترتيب</th><th>ولي الأمر</th></tr>
+  ${rows.map(x => `<tr><td>${esc(subj(x.ex.subjectId).icon)} ${esc(subj(x.ex.subjectId).name)}</td><td><a href="#/e/${x.ex.id}/results">${esc(x.ex.name)}</a></td><td>${esc(x.ex.date)}</td><td><b>${x.sc.total}</b> / ${x.sc.max}</td><td>${Math.round(x.sc.pct * 100)}%</td><td>${Math.round(x.avg * 100)}%</td><td>${x.rank} / ${x.of}</td><td><button class="btn sm light" data-e="${x.ex.id}">📤 بطاقة</button></td></tr>`).join('')}</table></div>`;
+  app.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const ex = db.exams.find(e => e.id === b.dataset.e); parentCard(ex, ex.results.find(r => String(r.num) === String(num))); });
+  if (rows.length) chart($('#c4'), {type: 'line', data: {labels: rows.map(x => `${subj(x.ex.subjectId).name} – ${x.ex.name}`),
+    datasets: [{label: 'الطالب %', data: rows.map(x => Math.round(x.sc.pct * 100)), borderColor: '#1d6b34', backgroundColor: '#1d6b34', tension: .3, borderWidth: 3},
+      {label: 'متوسط الشعبة %', data: rows.map(x => Math.round(x.avg * 100)), borderColor: '#c9a227', backgroundColor: '#c9a227', borderDash: [6, 4], tension: .3}]},
+    options: {scales: {y: {min: 0, max: 100}}}});
+}
+
+/* ---------- بطاقة نتيجة لولي الأمر (صورة تُرسل واتساب) ---------- */
+let LOGO_IMG;
+const logoImg = () => LOGO_IMG || (LOGO_IMG = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; }));
+async function parentCard(ex, r) {
+  if (!r) return;
+  const s = db.subjects.find(x => x.id === ex.subjectId) || {name: ''}, sc = score(ex, r), st = stats(ex, secRows(ex, r.section));
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.direction = 'rtl'; g.textAlign = 'center';
+  const F = (w, z) => `${w} ${z}px Tajawal, "Segoe UI", Tahoma, sans-serif`;
+  await document.fonts?.ready;
+  g.fillStyle = '#f4f7f2'; g.fillRect(0, 0, W, H);
+  const grd = g.createLinearGradient(0, 0, W, 0); grd.addColorStop(0, '#1d6b34'); grd.addColorStop(1, '#0b4d1f');
+  g.fillStyle = grd; g.fillRect(0, 0, W, 300);
+  g.fillStyle = '#c9a227'; g.fillRect(0, 300, W, 8);
+  const lg = await logoImg(); if (lg) { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(W / 2 - 170, 40, 340, 190, 30); g.fill(); g.drawImage(lg, W / 2 - 150, 50, 300, 160); }
+  g.fillStyle = '#fff'; g.font = F(800, 40); g.fillText('مدارس التربية الإسلامية – قسم البنين', W / 2, 280);
+  g.fillStyle = '#0b4d1f'; g.font = F(800, 52); g.fillText('بطاقة نتيجة الطالب', W / 2, 400);
+  g.fillStyle = '#222'; g.font = F(700, 46); g.fillText(r.name, W / 2, 480);
+  g.fillStyle = '#666'; g.font = F(500, 32); g.fillText(`الشعبة ${r.section} · ${s.name} · ${ex.name}`, W / 2, 535);
+  // دائرة النسبة
+  const cx = W / 2, cy = 790, R = 170, col = sc.pct >= TOP ? '#c9a227' : sc.pct >= PASS ? '#1d6b34' : '#c0392b';
+  g.lineWidth = 34; g.strokeStyle = '#e3e9df'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = col; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(.01, sc.pct)); g.stroke();
+  g.fillStyle = col; g.font = F(800, 96); g.fillText(Math.round(sc.pct * 100) + '%', cx, cy + 20);
+  g.fillStyle = '#444'; g.font = F(700, 38); g.fillText(`${sc.total} من ${sc.max}`, cx, cy + 75);
+  const msg = sc.pct >= TOP ? 'أداء متميز، بارك الله فيه 🌟' : sc.pct >= WEAK ? 'أداء جيد، ونتطلع للمزيد' : sc.pct >= PASS ? 'ناجح، ويحتاج مزيدًا من المتابعة' : 'يحتاج خطة علاجية ومتابعة من المنزل';
+  g.fillStyle = col; g.font = F(800, 44); g.fillText(msg, W / 2, 1060);
+  g.fillStyle = '#555'; g.font = F(500, 32);
+  g.fillText(`الاختيار من متعدد ${sc.mcq} · المقالي ${sc.essay} · متوسط الشعبة ${Math.round(st.avg / (st.max || 1) * 100)}%`, W / 2, 1125);
+  g.fillStyle = '#0b4d1f'; g.fillRect(0, H - 120, W, 120);
+  g.fillStyle = '#fff'; g.font = F(700, 32); g.fillText('أ. أحمد سليمان · منصة التصحيح الإلكتروني للاختبارات', W / 2, H - 50);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+  const file = new File([blob], `نتيجة ${r.name}.png`, {type: 'image/png'});
+  const text = `نتيجة الطالب ${r.name} في ${s.name} (${ex.name}): ${sc.total} من ${sc.max} (${Math.round(sc.pct * 100)}%).`;
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card"><h3>📤 بطاقة نتيجة لولي الأمر</h3><img src="${URL.createObjectURL(blob)}" style="width:100%;max-height:60vh;object-fit:contain;border-radius:12px">
+  <div class="row" style="margin-top:10px"><button class="btn" id="sh">مشاركة (واتساب وغيره)</button><button class="btn light" id="dl">⬇️ حفظ الصورة</button><button class="btn light" id="cx">إغلاق</button></div></div>`;
+  document.body.appendChild(m);
+  const dl = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); };
+  m.querySelector('#cx').onclick = () => m.remove();
+  m.querySelector('#dl').onclick = dl;
+  m.querySelector('#sh').onclick = async () => {
+    if (navigator.canShare?.({files: [file]})) { try { await navigator.share({files: [file], text}); } catch (e) {} }
+    else { dl(); open('https://wa.me/?text=' + encodeURIComponent(text + ' (البطاقة مرفقة كصورة)'), '_blank'); }
+  };
+}
+
+/* ---------- تقرير الإدارة (طباعة / PDF) ---------- */
+function chartImg(cfg, w = 900, h = 380) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ch = new Chart(c, {...cfg, options: {...(cfg.options || {}), animation: false, responsive: false, devicePixelRatio: 2}});
+  const url = ch.toBase64Image(); ch.destroy(); return url;
+}
+function adminReport(ex, s) {
+  const st = stats(ex, ex.results), qa = qAnalysis(ex, ex.results);
+  const bySec = ex.sections.map(sc => ({sc, st: stats(ex, secRows(ex, sc))}));
+  const ranked = ex.results.map(r => ({r, s: score(ex, r)})).sort((a, b) => b.s.total - a.s.total);
+  const top = ranked.filter(x => x.s.pct >= TOP), weak = ranked.filter(x => x.s.pct < PASS).reverse();
+  const bins = Array(10).fill(0); st.list.forEach(x => bins[Math.min(9, Math.floor(x.pct * 10))]++);
+  const img1 = chartImg({type: 'bar', data: {labels: bins.map((_, i) => i === 9 ? '90-100' : `${i * 10}-${i * 10 + 9}`), datasets: [{data: bins, backgroundColor: bins.map((_, i) => i < 5 ? '#c0392b' : i >= 9 ? '#c9a227' : '#1d6b34')}]}, options: {plugins: {legend: {display: false}}}});
+  const img2 = chartImg({type: 'bar', data: {labels: qa.map(q => 'س' + q.q), datasets: [{data: qa.map(q => Math.round(q.pct * 100)), backgroundColor: qa.map(q => q.pct < .5 ? '#c0392b' : '#1d6b34')}]}, options: {plugins: {legend: {display: false}}, scales: {y: {min: 0, max: 100}}}}, 1000, 320);
+  const hard = qa.slice().sort((a, b) => a.pct - b.pct).slice(0, 5);
+  const today = new Date().toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {year: 'numeric', month: 'long', day: 'numeric'});
+  const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير ${esc(s.name)} – ${esc(ex.name)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>@page{size:A4;margin:12mm}body{font-family:Tajawal,Tahoma,sans-serif;color:#222;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hd{display:flex;align-items:center;gap:14px;border-bottom:3px solid #c9a227;padding-bottom:8px}.hd img{height:60px}.hd h1{margin:0;color:#0b4d1f;font-size:20px}.hd p{margin:2px 0;color:#555;font-size:13px}
+.k{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}.k div{background:#eef4ec;border-radius:8px;padding:8px;text-align:center}.k b{display:block;font-size:22px;color:#0b4d1f}.k span{font-size:11px;color:#555}
+h2{font-size:15px;color:#0b4d1f;margin:14px 0 6px;border-right:4px solid #1d6b34;padding-right:8px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccc;padding:4px 6px;text-align:center}th{background:#0b4d1f;color:#fff}
+img.ch{width:100%}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sig{display:flex;justify-content:space-between;margin-top:26px;font-size:13px}.ft{text-align:center;color:#888;font-size:11px;margin-top:16px}
+.pb{page-break-before:always}</style></head><body>
+<div class="hd"><img src="${new URL('logo.png', location.href).href}"><div><h1>تقرير نتائج ${esc(s.name)} – ${esc(ex.name)}</h1><p>مدارس التربية الإسلامية – قسم البنين · الفصل الدراسي الأول 2027 · ${today}</p><p>${ex.q} سؤال اختيار من متعدد · المقالي ${ex.essayMax} درجة · الشعب: ${ex.sections.join('، ')}</p></div></div>
+<div class="k"><div><b>${st.n}</b><span>عدد الطلاب</span></div><div><b>${r1(st.avg)} / ${st.max}</b><span>المتوسط</span></div><div><b>${Math.round(st.pass * 100)}%</b><span>نسبة النجاح</span></div><div><b>${top.length}</b><span>متفوقون (90% فأكثر)</span></div><div><b>${weak.length}</b><span>يحتاجون خطة علاجية</span></div></div>
+<h2>مقارنة الشعب</h2><table><tr><th>الشعبة</th><th>الطلاب</th><th>المتوسط</th><th>أعلى</th><th>أقل</th><th>نسبة النجاح</th></tr>${bySec.map(({sc, st}) => `<tr><td>${esc(sc)}</td><td>${st.n}</td><td>${r1(st.avg)}</td><td>${st.hi}</td><td>${st.lo}</td><td>${Math.round(st.pass * 100)}%</td></tr>`).join('')}</table>
+<h2>توزيع الدرجات</h2><img class="ch" src="${img1}">
+<h2>نسبة الإجابة الصحيحة لكل سؤال</h2><img class="ch" src="${img2}">
+<h2>أصعب الأسئلة</h2><table><tr><th>السؤال</th><th>الإجابة الصحيحة</th><th>نسبة الصحيح</th><th>أكثر بديل خاطئ</th><th>معامل التمييز</th></tr>${hard.map(q => `<tr><td>${q.q}</td><td>${L[q.key]}</td><td>${Math.round(q.pct * 100)}%</td><td>${q.wrong >= 0 ? L[q.wrong] + ` (${Math.round(q.wrongPct * 100)}%)` : '—'}</td><td>${q.D === null ? '—' : (Math.round(q.D * 100) / 100) + ' – ' + discLabel(q.D)[0]}</td></tr>`).join('')}</table>
+<div class="two pb"><div><h2>🏆 المتفوقون</h2><table><tr><th>الاسم</th><th>الشعبة</th><th>الدرجة</th></tr>${top.map(x => `<tr><td>${esc(x.r.name)}</td><td>${esc(x.r.section)}</td><td>${x.s.total}</td></tr>`).join('') || '<tr><td colspan="3">—</td></tr>'}</table></div>
+<div><h2>🩺 الخطة العلاجية</h2><table><tr><th>الاسم</th><th>الشعبة</th><th>الدرجة</th></tr>${weak.map(x => `<tr><td>${esc(x.r.name)}</td><td>${esc(x.r.section)}</td><td>${x.s.total}</td></tr>`).join('') || '<tr><td colspan="3">—</td></tr>'}</table></div></div>
+<div class="sig"><span>معلم المادة: أ. أحمد سليمان</span><span>رئيس القسم: ....................</span><span>مدير المدرسة: ....................</span></div>
+<div class="ft">صدر من منصة التصحيح الإلكتروني للاختبارات</div>
+<script>onload=()=>setTimeout(()=>print(),700)<\/script></body></html>`;
+  const w = window.open('', '_blank'); if (!w) return alert('اسمح للمتصفح بفتح النوافذ المنبثقة لعرض التقرير.');
+  w.document.write(html); w.document.close();
+}
+
+/* ---------- جدول الاختبارات والعدّ التنازلي ---------- */
+let schedTimer;
+function schedHTML() {
+  const list = (db.schedule || []).slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  if (!list.length) return `${db.subjects.slice(0, 4).map(s => `<div class="srow"><span>${esc(s.icon)} ${esc(s.name)}</span><i class="sk"></i></div>`).join('')}
+  <div class="soonb">قريبًا</div><p>سيُعلن الجدول هنا فور اعتماده</p>`;
+  const now = Date.now(), at = x => new Date(`${x.date}T${x.time || '08:00'}`).getTime();
+  const next = list.find(x => at(x) > now);
+  const fmt = d => new Date(d).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {weekday: 'long', day: 'numeric', month: 'long'});
+  return `${next ? `<div class="cd" data-t="${at(next)}"><small>الاختبار القادم: <b>${esc(next.name)}</b></small><div class="cdn"></div></div>` : '<div class="soonb">انتهت الاختبارات، بالتوفيق للجميع</div>'}
+  ${list.map(x => `<div class="srow ${at(x) < now ? 'past' : x === next ? 'nx' : ''}"><span>${esc(x.name)}</span><small>${fmt(at(x))}${x.time ? ' · ' + x.time : ''}</small></div>`).join('')}`;
+}
+function tickCountdown() {
+  clearInterval(schedTimer);
+  const el = document.querySelector('.cd'); if (!el) return;
+  const t = +el.dataset.t, out = el.querySelector('.cdn');
+  const f = () => {
+    if (!document.body.contains(el)) return clearInterval(schedTimer);
+    let d = Math.max(0, t - Date.now()); const D = Math.floor(d / 864e5); d -= D * 864e5; const H = Math.floor(d / 36e5); d -= H * 36e5; const M = Math.floor(d / 6e4); const S = Math.floor((d - M * 6e4) / 1e3);
+    out.innerHTML = [[D, 'يوم'], [H, 'ساعة'], [M, 'دقيقة'], [S, 'ثانية']].map(([v, l]) => `<span><b>${v}</b><i>${l}</i></span>`).join('');
+  };
+  f(); schedTimer = setInterval(f, 1000);
+}
+function schedEditor() {
+  const rows = (db.schedule || []).map(x => ({...x}));
+  const m = document.createElement('div'); m.className = 'modal';
+  const draw = () => m.querySelector('#sl').innerHTML = rows.map((x, i) => `<div class="srowE"><input data-i="${i}" data-k="name" value="${esc(x.name)}" list="subjL" placeholder="المادة"><input data-i="${i}" data-k="date" type="date" value="${esc(x.date)}"><input data-i="${i}" data-k="time" type="time" value="${esc(x.time)}"><button class="btn sm light" data-del="${i}">✕</button></div>`).join('') || '<p class="mut">لا توجد مواعيد بعد.</p>';
+  m.innerHTML = `<div class="card"><h3>📅 جدول الاختبارات النهائية</h3><datalist id="subjL">${db.subjects.map(s => `<option value="${esc(s.icon + ' ' + s.name)}">`).join('')}</datalist>
+  <div id="sl"></div><button class="btn sm light" id="add" style="margin-top:8px">＋ إضافة موعد</button>
+  <div class="row" style="margin-top:12px"><button class="btn" id="ok">💾 حفظ ونشر</button><button class="btn light" id="cx">إلغاء</button></div></div>`;
+  document.body.appendChild(m); draw();
+  m.querySelector('#sl').oninput = e => { const t = e.target; if (t.dataset.k) rows[+t.dataset.i][t.dataset.k] = t.value; };
+  m.querySelector('#sl').onclick = e => { const d = e.target.dataset.del; if (d !== undefined) { rows.splice(+d, 1); draw(); } };
+  m.querySelector('#add').onclick = () => { rows.push({name: '', date: '', time: '08:00'}); draw(); };
+  m.querySelector('#cx').onclick = () => m.remove();
+  m.querySelector('#ok').onclick = () => { db.schedule = rows.filter(x => x.name.trim() && x.date); save(); m.remove(); home(); };
 }
 
 /* ---------- تصدير Excel ---------- */
@@ -429,8 +607,8 @@ function exportXL(ex, s) {
   add('الإحصائيات', [['الشعبة', 'عدد الطلاب', 'المتوسط', 'أعلى درجة', 'أقل درجة', 'نسبة النجاح %', 'الدرجة الكاملة'],
     ...[...ex.sections, ''].map(sc => { const st = stats(ex, secRows(ex, sc)); return [sc || 'الكل', st.n, r1(st.avg), st.hi, st.lo, Math.round(st.pass * 100), st.max]; })]);
   const qa = qAnalysis(ex, ex.results), perSec = ex.sections.map(sc => qAnalysis(ex, secRows(ex, sc)));
-  add('تحليل الأسئلة', [['السؤال', 'الإجابة الصحيحة', 'نسبة الصحيح %', ...ex.sections.map(x => 'شعبة ' + x + ' %'), 'أكثر بديل خاطئ', 'نسبة اختياره %'],
-    ...qa.map((q, i) => [q.q, L[q.key], Math.round(q.pct * 100), ...perSec.map(p => Math.round(p[i].pct * 100)), q.wrong >= 0 ? L[q.wrong] : '', Math.round(q.wrongPct * 100)])]);
+  add('تحليل الأسئلة', [['السؤال', 'الإجابة الصحيحة', 'نسبة الصحيح %', ...ex.sections.map(x => 'شعبة ' + x + ' %'), 'معامل الصعوبة', 'مستوى الصعوبة', 'معامل التمييز', 'جودة التمييز', 'أكثر بديل خاطئ', 'نسبة اختياره %'],
+    ...qa.map((q, i) => [q.q, L[q.key], Math.round(q.pct * 100), ...perSec.map(p => Math.round(p[i].pct * 100)), r1(q.pct * 100) / 100, diffLabel(q.pct)[0], q.D === null ? '' : Math.round(q.D * 100) / 100, discLabel(q.D)[0], q.wrong >= 0 ? L[q.wrong] : '', Math.round(q.wrongPct * 100)])]);
   wb.Workbook = {Views: [{RTL: true}]};
   XLSX.writeFile(wb, `${s.name} - ${ex.name}.xlsx`);
 }

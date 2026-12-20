@@ -183,3 +183,14 @@ body.ro .own{display:none!important}
 .fix{background:var(--warnb);border-radius:10px;padding:10px;margin:8px 0}
 .fix .krow{margin-top:6px}.kb.x{width:auto;padding:0 10px;font-size:12px}
 .scan img{max-height:70vh}
+/* v8: ملف الطالب، الجدول، التمييز */
+.prof{display:flex;align-items:center;gap:14px}.prof h2{margin:0}
+.av{width:58px;height:58px;border-radius:50%;background:linear-gradient(135deg,var(--g2),var(--g));color:#fff;display:grid;place-items:center;font-size:26px;font-weight:800;border:3px solid var(--gold);flex:none}
+.cd{background:rgba(0,0,0,.18);color:#fff;border-radius:12px;padding:10px;margin:8px 0 12px;text-align:center;position:relative}.cd small b{color:#f6e39b}
+.cd small{display:block;margin-bottom:6px}.cdn{display:flex;justify-content:center;gap:6px}
+.cdn span{background:rgba(255,255,255,.12);border:1px solid var(--gold);border-radius:8px;padding:4px 6px;min-width:46px}
+.cdn b{display:block;font-size:20px}.cdn i{font-style:normal;font-size:11px;opacity:.85}
+.sched .srow small{opacity:.8;font-size:12px;text-align:left}.sched .srow.past{opacity:.45;text-decoration:line-through}.sched .srow.nx{background:rgba(246,227,155,.16);border-radius:8px;padding-inline:8px;color:#f6e39b;font-weight:700}
+.sched .btn.light{position:relative;width:100%}
+.srowE{display:grid;grid-template-columns:1.4fr 1fr .8fr auto;gap:6px;margin-top:6px}.srowE input{margin:0}
+@media(max-width:600px){.srowE{grid-template-columns:1fr 1fr}}
