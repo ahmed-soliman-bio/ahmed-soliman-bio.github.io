@@ -136,8 +136,10 @@ const TOOLS = [
 ];
 function home() {
   const VALUES = [['💎','الإحسان','إتقان المنسوب لعمله وإجادته لكل كبيرة وصغيرة داخل البيئة المدرسية وخارجها، والإحسان جزء من عقيدة المسلم.'],['🌟','القدوة','أن يكون المنسوب المثل الأعلى الذي يُقتدى به في تصرفاته وأفعاله، حيث يطابق قوله عمله وتصرفه؛ لأن المتعلم يتعلم بالقدوة أكثر من تعلمه من النص والمحاضرة.'],['😊','البهجة','هي شعور يكون بابتسامة أو ضحكة وتنتقل إلى من حولنا، فتعاملنا مع أحباب الله يحتم علينا إضافة البهجة إلى بيئة المدارس.'],['⚡','الإيجابية','الحافز الذي يدفعنا للنجاح وتحقيق الأهداف رغمًا عن التحديات، والإيمان أن قادم الأيام أجمل، ويكون ذلك من خلال ما نقوم به اليوم دون تذمر أو استثقال أو جفاف.'],['🔥','الشغف','هو الحافز والداعم لنا لهذه الرسالة النبيلة، فلا نيأس حتى نصل إلى غايتنا لنكون المدرسة الأنموذج في الشرق الأوسط.']];
-  app.innerHTML = `<div class="home"><div class="mainc"><section class="hero reveal"><img class="glow" src="logo.png?v=6" alt="شعار المدرسة"><h2>مرحبًا بك في منصة التصحيح الإلكتروني</h2>
-  <p>صوّر ورقة الطالب، والمنصة تصحح وتحلل وتستخرج النتائج في ثوانٍ</p><span class="motto">شعارنا: لنتقن فن الحياة</span></section>
+  app.innerHTML = `<div class="home"><section class="hero2 reveal"><img class="glow" src="logo.png?v=6" alt="شعار المدرسة"><div><h2>مرحبًا بك في منصة التصحيح الإلكتروني</h2>
+  <p>صوّر ورقة الطالب، والمنصة تصحح وتحلل وتستخرج النتائج في ثوانٍ</p><span class="motto">شعارنا: لنتقن فن الحياة</span></div></section>
+  <section class="sched2 reveal"><div class="s2h"><span class="s2i">📅</span><div><h2>جدول الاختبارات النهائية · المواد العلمية</h2><small>الفصل الدراسي الأول – 1448هـ / 2026–2027م</small></div>${EDIT ? '<button class="btn sm light" id="editSched">✏️ تعديل الجدول</button>' : ''}</div>
+  ${schedHTML()}</section>
   <div class="sec-title"><h2>المواد الدراسية</h2></div>
   <div class="grid">${db.subjects.map((s, i) => {
     const n = db.exams.filter(e => e.subjectId === s.id).length;
@@ -151,9 +153,7 @@ function home() {
   <div class="vmc reveal" style="animation-delay:.15s"><i>✦</i><h3>الرسالة</h3><p>تمكين المتعلمين من اكتساب المعارف والمهارات اللازمة ليصبحوا مواطنين مفكرين ومتعلمين مدى الحياة، مساهمين في بناء هذا العالم المتغير، مع التزامهم بالقيم الإسلامية وتمكنهم من لغتهم العربية.</p></div></section>
   <div class="sec-title"><h2>قيم المدارس</h2></div>
   <div class="values">${VALUES.map((v, i) => `<div class="val reveal" style="animation-delay:${i * .08}s"><span>${v[0]}</span><b>${v[1]}</b><small>${v[2]}</small></div>`).join('')}</div>
-  <blockquote class="quote reveal">«المعيار الحقيقي لنجاح المعلم ليس الدرجة التي يحصل عليها طلابه، إنما هو تأثرهم بشخصيته، واقتداؤهم بفضائله»<cite>الدكتور محمد الرشيد – رحمه الله –</cite></blockquote></div>
-  <aside class="side"><div class="sched reveal"><div class="sh"><span>📅</span><div><b>جدول الاختبارات النهائية</b><small>الفصل الدراسي الأول 2027</small></div></div>
-  ${schedHTML()}${EDIT ? '<button class="btn sm light" id="editSched" style="margin-top:10px">✏️ تعديل الجدول</button>' : ''}</div></aside></div>`;
+  <blockquote class="quote reveal">«المعيار الحقيقي لنجاح المعلم ليس الدرجة التي يحصل عليها طلابه، إنما هو تأثرهم بشخصيته، واقتداؤهم بفضائله»<cite>الدكتور محمد الرشيد – رحمه الله –</cite></blockquote></div>`;
   tickCountdown();
   EDIT && ($('#editSched').onclick = schedEditor);
   app.querySelectorAll('.tool').forEach(b => b.onclick = () => TOOLS[+b.dataset.t][4]());
@@ -683,15 +683,21 @@ img.ch{width:100%}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sig{
 
 /* ---------- جدول الاختبارات والعدّ التنازلي ---------- */
 let schedTimer;
+const SUBJ_STYLE = [['أحياء', '🧬', 'bio'], ['كيمياء', '🧪', 'chem'], ['فيزياء', '⚛️', 'phy'], ['علوم', '🔬', 'sci']];
 function schedHTML() {
   const list = (db.schedule || []).slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  if (!list.length) return `${db.subjects.slice(0, 4).map(s => `<div class="srow"><span>${esc(s.icon)} ${esc(s.name)}</span><i class="sk"></i></div>`).join('')}
-  <div class="soonb">قريبًا</div><p>سيُعلن الجدول هنا فور اعتماده</p>`;
+  if (!list.length) return `<div class="s2empty"><div class="soonb">قريبًا</div><p>سيُعلن الجدول هنا فور اعتماده</p></div>`;
   const now = Date.now(), at = x => new Date(`${x.date}T${x.time || '08:00'}`).getTime();
-  const next = list.find(x => at(x) > now);
-  const fmt = d => new Date(d).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {weekday: 'long', day: 'numeric', month: 'long'});
-  return `${next ? `<div class="cd" data-t="${at(next)}"><small>الاختبار القادم: <b>${esc(next.name)}</b></small><div class="cdn"></div></div>` : '<div class="soonb">انتهت الاختبارات، بالتوفيق للجميع</div>'}
-  ${list.map(x => `<div class="srow ${at(x) < now ? 'past' : x === next ? 'nx' : ''}"><span>${esc(x.name)}</span><small>${fmt(at(x))}${x.time ? ' · ' + x.time : ''}</small></div>`).join('')}`;
+  const days = []; list.forEach(x => { const d = days.find(g => g.date === x.date); d ? d.items.push(x) : days.push({date: x.date, time: x.time, items: [x]}); });
+  const next = days.find(d => at(d) + 3 * 36e5 > now);
+  const D = d => new Date(d.date + 'T12:00');
+  const wd = d => D(d).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {weekday: 'long'}), mo = d => D(d).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {month: 'long'});
+  const chip = x => { const [m, ...g] = x.name.split(' – '), st = SUBJ_STYLE.find(s => m.includes(s[0])) || ['', '📘', 'oth'];
+    return `<div class="chip ${st[2]}"><i>${st[1]}</i><div><b>${esc(m.replace(/^\S*\p{Extended_Pictographic}\S*\s*/u, ''))}</b>${g.length ? `<small>${esc(g.join(' – '))}</small>` : ''}</div></div>`; };
+  return `${next ? `<div class="cd2 cd" data-t="${at(next)}"><div class="cdl"><small>⏳ الاختبار القادم · ${wd(next)} ${D(next).getDate()} ${mo(next)}</small><b>${next.items.map(x => esc(x.name.split(' – ')[0])).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}</b></div><div class="cdn"></div></div>` : '<div class="soonb">انتهت الاختبارات، بالتوفيق للجميع 🎉</div>'}
+  <div class="days">${days.map((d, i) => { const past = at(d) + 3 * 36e5 < now, nx = d === next;
+    return `<div class="day ${past ? 'past' : ''} ${nx ? 'nx' : ''}" style="animation-delay:${i * .08}s"><div class="dh"><small>${wd(d)}</small><b>${D(d).getDate()}</b><small>${mo(d)}</small>${past ? '<em>✔ انتهى</em>' : nx ? '<em>القادم</em>' : ''}</div>
+    <div class="dl">${d.items.map(chip).join('')}</div><div class="dt">🕢 ${esc(d.time || '')}</div></div>`; }).join('')}</div>`;
 }
 function tickCountdown() {
   clearInterval(schedTimer);
