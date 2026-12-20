@@ -4,8 +4,30 @@
   const MK = 8;                       // ضلع المربع الأسود
   const MARK = [[14, 14], [196, 14], [14, 283], [196, 283]]; // مراكز المربعات: أعلى يسار، أعلى يمين، أسفل يسار، أسفل يمين
   const BUB = 4.6;                    // قطر الدائرة
+  // نصف ورقة A4 بالعرض (210×148.5) بدون رقم الطالب: نسختان في كل ورقة تُقصّان من المنتصف
+  const HALF = {W: 210, H: 148.5, MK: 7, MARK: [[11, 11], [199, 11], [11, 137.5], [199, 137.5]]};
+  const FULL = {W: 210, H: 297, MK, MARK};
+  const geo = ex => ex && ex.half ? HALF : FULL;
+  // أقصى عدد أسئلة يتسع له نصف الورقة
+  const halfCap = opts => Math.floor(182 / (9 + opts * 6.6)) * 16;
+
+  function layoutHalf(ex) {
+    const q = ex.q, opts = ex.opts, maxCols = Math.floor(182 / (9 + opts * 6.6));
+    const cols = Math.min(maxCols, Math.max(Math.ceil(q / 16), Math.ceil(q / 10)));
+    const perCol = Math.ceil(q / cols), pitch = perCol <= 11 ? 7.6 : 5.9;
+    const left = 14, right = 196, colW = (right - left) / cols;
+    const qs = [];
+    for (let i = 0; i < q; i++) {
+      const c = Math.floor(i / perCol), r = i % perCol, colRight = right - c * colW - (colW - (9 + opts * 6.6)) / 2;
+      const y = 47 + r * pitch, row = [];
+      for (let o = 0; o < opts; o++) row.push({x: colRight - 11 - o * 6.6, y});
+      qs.push({n: i + 1, labelX: colRight - 4, y, opts: row});
+    }
+    return {id: [], qs, digits: 0, colW};
+  }
 
   function layout(ex) {
+    if (ex.half) return layoutHalf(ex);
     const q = ex.q, opts = ex.opts, digits = ex.idDigits || 6;
     // رقم الطالب: أعمدة من اليسار، كل عمود أرقام 0-9 من أعلى لأسفل
     const id = [];
@@ -31,6 +53,7 @@
 
   /* ---------- ورقة التظليل للطباعة ---------- */
   function sheetHTML(ex, subjectName, logo) {
+    if (ex.half) return sheetHalfHTML(ex, subjectName, logo);
     const L = ['أ', 'ب', 'ج', 'د', 'هـ'];
     const lo = layout(ex), mm = v => v.toFixed(2) + 'mm';
     const bub = (p, cls = '') => `<i class="b ${cls}" style="left:${mm(p.x - BUB / 2)};top:${mm(p.y - BUB / 2)}"></i>`;
@@ -68,6 +91,42 @@
 </style></head><body><div class="pg">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by أحمد سليمان</span></div></div>
 <script>onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`;
   }
+  function sheetHalfHTML(ex, subjectName, logo) {
+    const L = ['أ', 'ب', 'ج', 'د', 'هـ'], G = HALF;
+    const lo = layoutHalf(ex), mm = v => v.toFixed(2) + 'mm';
+    const bub = p => `<i class="b" style="left:${mm(p.x - BUB / 2)};top:${mm(p.y - BUB / 2)}"></i>`;
+    let h = '';
+    G.MARK.forEach(([x, y]) => h += `<i class="mk" style="left:${mm(x - G.MK / 2)};top:${mm(y - G.MK / 2)}"></i>`);
+    h += `<div class="hd"><img src="${logo}"><div><b>مدارس التربية الإسلامية – ورقة إجابة</b><span>${esc(subjectName)} · ${esc(ex.name)}</span></div></div>`;
+    h += `<div class="nm"><div class="n1">اسم الطالب الرباعي:</div><div class="n2">الشعبة:</div></div>`;
+    h += `<div class="hint">ظلّل الدائرة بالكامل بقلم رصاص غامق · لا تكتب بجوار المربعات السوداء</div>`;
+    const heads = new Set();
+    lo.qs.forEach(q => {
+      const key = q.labelX.toFixed(1);
+      if (!heads.has(key)) { heads.add(key); q.opts.forEach((p, o) => h += `<span class="oh" style="left:${mm(p.x - 3)};top:${mm(lo.qs[0].y - 7.5)}">${L[o]}</span>`); }
+      h += `<span class="qn" style="left:${mm(q.labelX - 4)};top:${mm(q.y - 2.2)}">${q.n}</span>`;
+      q.opts.forEach(p => h += bub(p));
+    });
+    const one = `<div class="half">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by أحمد سليمان</span></div></div>`;
+    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة إجابة – ${esc(ex.name)}</title>
+<style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Tajawal,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg{position:relative;width:210mm;height:297mm;overflow:hidden}
+.half{position:relative;width:210mm;height:148.5mm;overflow:hidden}
+.half+.half{border-top:.3mm dashed #999}
+.cut{position:absolute;left:0;right:0;top:146.5mm;text-align:center;font-size:2.6mm;color:#999}
+.mk{position:absolute;width:${G.MK}mm;height:${G.MK}mm;background:#000}
+.b{position:absolute;width:${BUB}mm;height:${BUB}mm;border:.35mm solid #333;border-radius:50%}
+.qn{position:absolute;width:6mm;text-align:left;font-size:3.2mm;font-weight:700}
+.oh{position:absolute;width:6mm;text-align:center;font-size:3.2mm;font-weight:700;color:#0b4d1f}
+.hd{position:absolute;left:22mm;right:22mm;top:5mm;display:flex;align-items:center;gap:3mm;justify-content:center}
+.hd img{height:11mm}.hd b{display:block;font-size:4.4mm;color:#0b4d1f}.hd span{font-size:3.4mm}
+.nm{position:absolute;right:16mm;left:16mm;top:19.5mm;height:12mm;border:.4mm solid #0b4d1f;border-radius:2.5mm;padding:0 4mm;font-size:3.8mm;display:flex;gap:6mm;align-items:center}
+.nm .n1{flex:3}.nm .n2{flex:1}
+.hint{position:absolute;left:0;right:0;top:32.5mm;text-align:center;font-size:2.8mm;color:#555}
+.ft{position:absolute;bottom:2.5mm;left:0;right:0;text-align:center;font-size:2.4mm;color:#888}
+</style></head><body><div class="pg">${one}${one}<div class="cut">✂ قص هنا</div></div>
+<script>onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`;
+  }
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
   /* ---------- معالجة الصورة ---------- */
@@ -89,7 +148,8 @@
   }
 
   // البحث عن المربعات السوداء الأربعة
-  function findMarkers(b, w, h) {
+  function findMarkers(b, w, h, G) {
+    const MARK = G.MARK;
     const seen = new Uint8Array(w * h), comps = [], minA = (Math.min(w, h) * 0.012) ** 2, maxA = (Math.min(w, h) * 0.09) ** 2;
     const stack = new Int32Array(w * h);
     for (let i = 0; i < w * h; i++) {
@@ -131,7 +191,7 @@
       if (ratio < want * 0.6 || ratio > want * 1.6) continue;
       if (Math.min(top, bot, lef, rig) < Math.sqrt(mx) * 8) continue;
       // حجم المربع يجب أن يناسب حجم الإطار (8 ملم من 182 ملم) والإطار يغطي جزءًا معقولًا من الصورة
-      const side = q.reduce((t, m) => t + Math.sqrt(m.area), 0) / 4, rel = side / ((top + bot) / 2), wantRel = 8 / (MARK[1][0] - MARK[0][0]);
+      const side = q.reduce((t, m) => t + Math.sqrt(m.area), 0) / 4, rel = side / ((top + bot) / 2), wantRel = G.MK / (MARK[1][0] - MARK[0][0]);
       if (rel < wantRel * 0.6 || rel > wantRel * 1.8) continue;
       if ((top + bot) * (lef + rig) / 4 < w * h * 0.15) continue;
       // النقاط: مساحة الإطار (الأكبر أفضل) مع عقوبة لاختلاف المساحات والنسبة
@@ -159,7 +219,7 @@
   }
 
   function readGray(g, w, h, ex) {
-    const b = binarize(g, w, h), mk = findMarkers(b, w, h);
+    const G = geo(ex), MARK = G.MARK, b = binarize(g, w, h), mk = findMarkers(b, w, h, G);
     if (!mk) return {error: 'لم أجد المربعات السوداء الأربعة. صوّر الورقة كاملة من الأعلى وفي إضاءة جيدة.'};
     const map = homography(MARK, mk.map(m => [m.x, m.y]));
     const pxPerMm = Math.hypot(mk[1].x - mk[0].x, mk[1].y - mk[0].y) / (MARK[1][0] - MARK[0][0]);
@@ -182,7 +242,7 @@
     };
     const lo = layout(ex);
     const idRes = lo.id.map(col => pick(col.map(dark)));
-    const idOk = idRes.every(r => r.v >= 0 && !r.unsure);
+    const idOk = idRes.length > 0 && idRes.every(r => r.v >= 0 && !r.unsure);
     const id = idRes.map(r => r.v >= 0 ? r.v : '?').join('');
     const qRes = lo.qs.map(q => pick(q.opts.map(dark)));
     const ans = qRes.map(r => r.unsure ? -2 : r.v);
@@ -204,5 +264,5 @@
     return res;
   }
 
-  G.OMR = {layout, sheetHTML, readGray, readImage, MARK};
+  G.OMR = {layout, sheetHTML, readGray, readImage, MARK, HALF, halfCap};
 })(typeof window !== 'undefined' ? window : globalThis);
