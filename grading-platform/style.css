@@ -199,3 +199,49 @@ body.ro .own{display:none!important}
 .tool{font:inherit;cursor:pointer;text-align:center;background:#fff;border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:16px;padding:14px 10px;box-shadow:0 3px 12px rgba(11,77,31,.06);transition:transform .2s,box-shadow .2s}
 .tool:hover{transform:translateY(-4px);box-shadow:0 10px 22px rgba(11,77,31,.15)}
 .tool span{display:block;font-size:30px}.tool b{display:block;color:var(--g);margin:6px 0 4px}.tool small{color:var(--mut);font-size:12.5px}
+
+/* ===== صفحة التصحيح (تصميم جديد) ===== */
+@keyframes gfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes gbounce{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-10px) scale(1.08)}60%{transform:translateY(-4px)}}
+@keyframes gshine{0%{left:-60%}100%{left:130%}}
+@keyframes gpulse{0%,100%{box-shadow:0 0 0 0 rgba(201,162,39,.55)}50%{box-shadow:0 0 0 8px rgba(201,162,39,0)}}
+@keyframes gstripes{to{background-position:40px 0}}
+.gsteps{display:flex;align-items:center;gap:0;background:linear-gradient(135deg,#06351a,var(--g) 50%,var(--g2));border-radius:18px;padding:14px 16px;margin:6px 0 16px;box-shadow:0 8px 24px rgba(11,77,31,.25);overflow-x:auto}
+.gs{display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#cfe3d4;min-width:74px;transition:.25s}
+.gs i{font-style:normal;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:21px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.25);transition:.25s}
+.gs b{font-size:12.5px;white-space:nowrap}
+.gs.done i{background:linear-gradient(135deg,#f6e39b,var(--gold));border-color:#fff3c4}
+.gs.done b{color:#fff}
+.gs.now i{border-color:var(--gold);animation:gpulse 1.8s infinite}
+.gs:hover i{transform:translateY(-4px) rotate(-8deg) scale(1.1)}
+.gl{flex:1;min-width:16px;height:3px;border-radius:3px;background:rgba(255,255,255,.2);margin:0 4px 18px}
+.gl.on{background:linear-gradient(90deg,var(--gold),#f6e39b)}
+.gcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.gcard{position:relative;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px;box-shadow:0 4px 16px rgba(11,77,31,.07);border-top:4px solid var(--gold);transition:.25s;margin-bottom:14px}
+.gcard:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(11,77,31,.14)}
+.gcard h3{margin:4px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gcard select{width:100%;margin:4px 0 10px}
+.gcard.big{border-top-color:var(--g2);background:linear-gradient(180deg,#fff,#f7fbf6)}
+.gico{position:absolute;top:-20px;left:18px;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,var(--g2),var(--g));box-shadow:0 6px 16px rgba(11,77,31,.3);transition:.25s}
+.gico.float{animation:gfloat 3s ease-in-out infinite}.gico.d2{animation-delay:.6s}
+.gcard:hover .gico{transform:rotate(-10deg) scale(1.15)}
+.drop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;border:2.5px dashed #9cc4a6;border-radius:18px;padding:26px 14px 18px;cursor:pointer;background:repeating-linear-gradient(-45deg,#fff 0 12px,#f3f9f2 12px 24px);transition:.25s}
+.drop:hover,.drop.over{border-color:var(--gold);background:#fffbea;transform:scale(1.01)}
+.drop .gico{position:static;width:64px;height:64px;font-size:32px;border-radius:50%;background:linear-gradient(135deg,#f6e39b,var(--gold))}
+.drop:hover .gico,.drop.over .gico{animation:gbounce .9s ease-in-out infinite}
+.drop b{font-size:18px;color:var(--g)}.drop small{color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
+.chips span{background:var(--g3);color:var(--g);border-radius:20px;padding:4px 10px;font-size:13px;animation:gfloat .5s ease-out 1}
+.gact{justify-content:center;margin:14px 0 6px}
+.btn{transition:transform .15s,box-shadow .2s,background .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(11,77,31,.2)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.big{font-size:18px;padding:14px 30px;border-radius:14px}
+.btn.shine{position:relative;overflow:hidden}
+.btn.shine::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg)}
+.btn.shine:hover::after{animation:gshine .8s ease}
+.gprog{position:relative;height:30px;border-radius:15px;background:var(--g3);overflow:hidden;margin:8px 0}
+.gprog i{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(-45deg,var(--g2) 0 10px,var(--g) 10px 20px);background-size:40px 100%;animation:gstripes 1s linear infinite;transition:width .3s;border-radius:15px}
+.gprog span{position:relative;display:block;text-align:center;line-height:30px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.4);font-size:14px}
+.rcard{border-top:4px solid var(--gold);animation:gfloat .4s ease-out 1}
+.rhead{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;border-radius:12px;padding:8px 14px;margin-bottom:10px;font-weight:700}

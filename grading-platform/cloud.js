@@ -78,8 +78,8 @@ auth.onAuthStateChanged(async user => {
   EDIT = OWNER_EMAILS.includes((user.email || '').toLowerCase());
   document.body.classList.remove('locked');
   document.body.classList.toggle('ro', !EDIT);
-  bar.innerHTML = `<span id="sync" class="sync ok">☁️ محفوظ</span><span class="who">${EDIT ? '👤 المعلم' : '🏫 الإدارة (اطلاع)'}</span><button class="btn sm light" id="out">خروج</button>`;
-  $('#out').onclick = () => auth.signOut();
+  bar.innerHTML = `<span id="sync" class="sync ok">☁️ محفوظ</span><span class="who">${EDIT ? '👤 المعلم' : '🏫 الإدارة (اطلاع)'}</span><button class="btn sm light" id="logout">خروج</button>`;
+  $("#logout").onclick = () => { if (confirm("تسجيل الخروج من المنصة؟")) auth.signOut(); };
   app.innerHTML = '<p class="mut" style="text-align:center;padding:40px">⏳ جارٍ تحميل البيانات…</p>';
   try { db = await loadCloud(); route(); }
   catch (e) { console.error(e); app.innerHTML = `<div class="note">تعذّر تحميل البيانات (${esc(e.code || e.message)}).</div>`; }

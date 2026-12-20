@@ -236,6 +236,7 @@ function newExam(s, secs) {
     if (!key) return alert(`نموذج الإجابة يجب أن يحوي ${q} إجابة من الحروف المسموحة (${L.slice(0, opts).join(' ')}).`);
     const ex = {id: uid(), subjectId: s.id, name: v('n') || 'اختبار', q, opts, mark: +v('mk') || 1, essayMax: +v('es') || 0, sections: v('sc').split(/[،,]/).map(x => x.trim()).filter(Boolean), key, results: [], date: new Date().toISOString().slice(0, 10)};
     if (half) ex.half = true;
+    if (!empty) ex.keySet = true;
     if (v('fm') === 'top') ex.sheet = 'top';
     db.exams.push(ex); save(); m.remove(); location.hash = `#/e/${ex.id}`; if (empty) setTimeout(() => keyEditor(ex, () => route()), 300);
   };
@@ -296,7 +297,7 @@ function keyEditor(ex, done) {
   m.querySelector('#kg').onclick = e => { const t = e.target.closest('.kb'); if (!t) return; k[+t.dataset.q] = +t.dataset.o; draw(); };
   m.querySelector('#ka').onclick = () => { const p = parseKey(m.querySelector('#kt').value, ex.q, ex.opts); if (!p) return alert(`اكتب ${ex.q} إجابة من الحروف (${L.slice(0, ex.opts).join(' ')}).`); p.forEach((x, i) => k[i] = x); draw(); };
   m.querySelector('#cx').onclick = () => m.remove();
-  m.querySelector('#ok').onclick = () => { ex.key = k; save(); m.remove(); done && done(); };
+  m.querySelector('#ok').onclick = () => { ex.key = k; ex.keySet = true; save(); m.remove(); done && done(); };
 }
 
 /* كاميرا مباشرة (جوال، آيباد، ماك) مع بديل اختيار صورة */
@@ -360,22 +361,33 @@ function overlay(ex, res, ans) {
 
 function gradeTab(ex, el) {
   const queue = []; // أوراق الدفعة التي تحتاج مراجعة
-  el.innerHTML = `<div class="step"><div class="sn">1</div><div class="sb"><h3>ورقة التظليل</h3>
-  <p class="mut">${ex.half ? `${ex.sheet === 'top' ? `ورقة A4: الإجابات (${ex.q} سؤالًا × ${ex.opts} بدائل) في النصف العلوي، وتحتها بيانات الطالب ورسالة تشجيعية. صوّر الورقة كاملة.` : `نصف ورقة A4 (${ex.q} سؤالًا × ${ex.opts} بدائل) بدون رقم الطالب: نسختان في كل ورقة، قصّها من المنتصف قبل التصوير.`} بعد التصوير تختار اسم الطالب كما كتبه بخط يده.` : `اطبع الورقة الموحّدة لهذا الاختبار (${ex.q} سؤالًا × ${ex.opts} بدائل، رقم الطالب ${idDigitsFor(ex)} خانات) وصوّرها بعد الحل.`} لا تُصغّر الطباعة.</p>
-  ${ex.results.length ? '' : `<label style="font-size:13px">شكل الورقة</label><select id="fmt" style="max-width:460px"><option value="half"${ex.half && ex.sheet !== 'top' ? ' selected' : ''}>نصف ورقة A4 · نسختان تُقصّان · بدون رقم</option><option value="top"${ex.sheet === 'top' ? ' selected' : ''}>A4 · الإجابات فوق وبيانات الطالب ورسالة تحت</option><option value="full"${ex.half ? '' : ' selected'}>A4 كاملة بالأعمدة · فيها رقم الطالب</option></select>`}
-  <div class="row"><button class="btn gold" id="prt">🖨️ طباعة ورقة التظليل</button><button class="btn light" id="prtK">🖨️ ورقة لنموذج الإجابة</button></div></div></div>
-  <div class="step"><div class="sn">2</div><div class="sb"><h3>نموذج الإجابة</h3>
-  <p class="mut">أدخله مرة واحدة قبل التصحيح، والمنصة تصحح كل الأوراق على أساسه.</p>
-  <div class="keyview">${ex.key.map((a, i) => `<span><small>${i + 1}</small>${L[a]}</span>`).join('')}</div>
-  <div class="row" style="margin-top:10px"><button class="btn light" id="editKey">✏️ إدخال / تعديل بالكتابة</button>
-  <button class="btn light" id="keyCam">📷 تصوير ورقة النموذج المظللة</button>
-  <label class="btn light" style="cursor:pointer">📄 رفع النموذج المظلل (PDF أو صورة)<input type="file" id="keyFile" accept="application/pdf,image/*" hidden></label></div></div></div>
-  <div class="step"><div class="sn">3</div><div class="sb"><h3>تصحيح أوراق الطلاب</h3>
-  <div class="choices"><button class="choice" id="cam"><span>📷</span><b>صوّر ورقة</b><small>تفتح الكاميرا على الجوال أو الآيباد أو الماك، والدرجة تظهر فورًا</small></button>
-  <label class="choice"><span>🗂️</span><b>تصحيح دفعة واحدة</b><small>اختر صور كل الأوراق، أو ملف PDF واحد فيه كل الأوراق (كل صفحة = ورقة طالب)</small><input type="file" id="batch" accept="image/*,application/pdf" multiple hidden></label></div>
-  <p class="mut" style="font-size:13px">السؤال المظلل بأكثر من خيار أو غير الواضح يُعلَّم «مراجعة» ولا يُخمَّن، وتختار أنت الإجابة بنظرة على الصورة.</p></div></div>
-  <div id="out"></div>`;
-  const out = $('#out');
+  let pending = []; // الملفات المختارة قبل الضغط على «صحّح الآن»
+  const keyDone = ex.key.some(k => k !== 0) || ex.keySet, graded = ex.results.length;
+  const sheetTxt = ex.half ? (ex.sheet === 'top' ? `ورقة A4: الإجابات في النصف العلوي، وتحتها بيانات الطالب ورسالة تشجيعية.` : `نصف ورقة A4 · نسختان في كل ورقة، قصّهما من المنتصف.`) + ' الطالب يكتب اسمه بخط يده.' : `ورقة A4 كاملة · رقم الطالب ${idDigitsFor(ex)} خانات.`;
+  el.innerHTML = `<div class="gsteps">
+    <a class="gs done" href="#g1"><i>🖨️</i><b>الورقة</b></a><span class="gl ${keyDone ? 'on' : ''}"></span>
+    <a class="gs ${keyDone ? 'done' : 'now'}" href="#g2"><i>🔑</i><b>نموذج الإجابة</b></a><span class="gl ${graded ? 'on' : ''}"></span>
+    <a class="gs ${graded ? 'done' : keyDone ? 'now' : ''}" href="#g3"><i>✅</i><b>التصحيح</b></a><span class="gl ${graded ? 'on' : ''}"></span>
+    <a class="gs ${graded ? 'done' : ''}" href="#/e/${ex.id}/results"><i>📊</i><b>النتائج${graded ? ` (${graded})` : ''}</b></a></div>
+  <div class="gcards">
+    <div class="gcard" id="g1"><div class="gico float">🖨️</div><h3>ورقة التظليل</h3>
+      <p class="mut">${ex.q} سؤالًا × ${ex.opts} بدائل · ${sheetTxt}</p>
+      ${ex.results.length ? '' : `<select id="fmt"><option value="half"${ex.half && ex.sheet !== 'top' ? ' selected' : ''}>✂️ نصف ورقة A4 · نسختان تُقصّان</option><option value="top"${ex.sheet === 'top' ? ' selected' : ''}>📄 A4 · الإجابات فوق وبيانات الطالب تحت</option><option value="full"${ex.half ? '' : ' selected'}>🧾 A4 كاملة بالأعمدة ورقم الطالب</option></select>`}
+      <div class="row"><button class="btn gold shine" id="prt">🖨️ طباعة الورقة</button><button class="btn light" id="prtK">ورقة للنموذج</button></div></div>
+    <div class="gcard" id="g2"><div class="gico float d2">🔑</div><h3>نموذج الإجابة ${keyDone ? '<span class="pill ok">جاهز ✔</span>' : '<span class="pill warn">لم يُدخل بعد</span>'}</h3>
+      <div class="keyview">${ex.key.map((a, i) => `<span><small>${i + 1}</small>${L[a]}</span>`).join('')}</div>
+      <div class="row" style="margin-top:10px"><button class="btn light" id="editKey">✏️ كتابة</button><button class="btn light" id="keyCam">📷 تصوير</button>
+      <label class="btn light" style="cursor:pointer">📄 رفع PDF أو صورة<input type="file" id="keyFile" accept="application/pdf,image/*" hidden></label></div></div>
+  </div>
+  <div class="gcard big" id="g3"><h3>✅ تصحيح أوراق الطلاب</h3>
+    <label class="drop" id="drop"><input type="file" id="batch" accept="image/*,application/pdf" multiple hidden>
+      <div class="gico bounce">📥</div><b>اسحب الأوراق هنا أو اضغط للاختيار</b><small>صور أو ملف PDF فيه كل الأوراق (كل صفحة = ورقة طالب)</small><div class="chips" id="chips"></div></label>
+    <div class="row gact"><button class="btn gold big shine" id="go" disabled>✔ صحّح الآن</button><button class="btn light" id="cam">📷 صوّر ورقة بالكاميرا</button></div>
+    <div class="gprog" id="gprog" hidden><i></i><span></span></div>
+    <p class="mut" style="font-size:13px">السؤال المظلل بأكثر من خيار أو غير الواضح يُعلَّم «مراجعة» ولا يُخمَّن، وتختار أنت الإجابة بنظرة على الصورة.</p></div>
+  <div id="gout"></div>`;
+  el.querySelectorAll('.gs[href^="#g"]').forEach(a => a.onclick = e => { e.preventDefault(); el.querySelector(a.getAttribute('href')).scrollIntoView({behavior: 'smooth', block: 'center'}); });
+  const out = el.querySelector('#gout');
   $('#prt').onclick = () => printSheet(ex);
   const fmt = $('#fmt');
   if (fmt) fmt.onchange = () => {
@@ -393,7 +405,7 @@ function gradeTab(ex, el) {
     const miss = res.ans.map((a, i) => a < 0 ? i + 1 : 0).filter(Boolean);
     ex.key = res.ans.map((a, i) => a >= 0 ? a : ex.key[i]); save();
     if (miss.length) { alert(`تمت قراءة النموذج. الأسئلة ${miss.join('، ')} غير واضحة أو فارغة، حدّد إجابتها الآن.`); keyEditor(ex, () => gradeTab(ex, el)); }
-    else { gradeTab(ex, el); $('#out').innerHTML = '<div class="note">✔ تمت قراءة نموذج الإجابة من الورقة. راجعه في الخطوة 2.</div>'; }
+    else { ex.keySet = true; save(); gradeTab(ex, el); el.querySelector('#gout').innerHTML = '<div class="note">✔ تمت قراءة نموذج الإجابة من الورقة. راجعه في البطاقة أعلاه.</div>'; }
   };
   $('#keyCam').onclick = () => openCamera(readKey);
   $('#keyFile').onchange = async e => {
@@ -403,13 +415,13 @@ function gradeTab(ex, el) {
   };
 
   // بطاقة مراجعة ورقة واحدة
-  const review = (src, res, next) => {
+  const review = (src, res, next, lbl) => {
     const ans = res.ans.slice();
     let st = res.idOk && res.id ? findStudent(ex, res.id) : null;
     const draw = () => {
       const rec = {ans}, sc = score(ex, rec), flagged = ans.map((a, i) => a === -2 ? i : -1).filter(i => i >= 0);
       const roster = rosterOf(ex), done = new Set(ex.results.map(r => String(r.num)));
-      out.innerHTML = `<div class="card"><div class="scan"><img src="${overlay(ex, res, ans)}"><div class="badge">${sc.mcq} / ${ex.q * ex.mark}</div></div>
+      out.innerHTML = `<div class="card rcard">${lbl ? `<div class="rhead">📝 ${lbl}</div>` : ''}<div class="scan"><img src="${overlay(ex, res, ans)}"><div class="badge">${sc.mcq} / ${ex.q * ex.mark}</div></div>
       ${st ? `<h3>${esc(st.name)} <small>(${esc(st.num)} · ${esc(st.section)})</small></h3>`
         : `<div class="note warn">${ex.half ? 'اقرأ اسم الطالب من أعلى الورقة في الصورة، ثم اختره من الكشف أو اكتبه:' : `${res.idOk ? `الرقم المظلل <b>${esc(res.id)}</b> غير موجود في كشف الشعب.` : `رقم الطالب غير واضح (${esc(res.id)}).`} اختر الطالب:`}</div>
         ${roster.length ? `<select id="who"><option value="">— اختر الطالب من الكشف —</option>${roster.map(r => `<option value="${esc(r.num)}">${done.has(String(r.num)) ? '✔ ' : ''}${esc(r.name)} · ${esc(r.section)}</option>`).join('')}</select>` : ''}
@@ -447,14 +459,26 @@ function gradeTab(ex, el) {
     review(src, res);
   });
 
-  $('#batch').onchange = async e => {
-    const raw = [...e.target.files]; e.target.value = ''; if (!raw.length) return;
+  const prog = el.querySelector('#gprog'), chips = el.querySelector('#chips'), go = el.querySelector('#go'), drop = el.querySelector('#drop');
+  const setProg = (t, f) => { prog.hidden = false; prog.querySelector('span').textContent = t; prog.querySelector('i').style.width = Math.round(f * 100) + '%'; };
+  const addFiles = list => {
+    pending = pending.concat([...list].filter(f => isPdf(f) || /^image\//.test(f.type)));
+    chips.innerHTML = pending.map(f => `<span>${isPdf(f) ? '📄' : '🖼️'} ${esc(f.name)}</span>`).join('');
+    go.disabled = !pending.length; go.textContent = pending.length ? `✔ صحّح الآن (${pending.length} ملف)` : '✔ صحّح الآن';
+  };
+  $('#batch').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+  ['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+  go.onclick = async () => {
+    const raw = pending; pending = []; addFiles([]); if (!raw.length) return;
+    go.disabled = true; out.innerHTML = '';
     let files;
-    try { files = await filesToPages(raw, m => out.innerHTML = `<div class="note">${m}</div>`); }
-    catch (_) { out.innerHTML = '<div class="note bad">تعذّر فتح أحد الملفات.</div>'; return; }
-    const rows = [];
+    try { files = await filesToPages(raw, m => setProg(m.replace('⏳ ', ''), 0)); }
+    catch (_) { prog.hidden = true; out.innerHTML = '<div class="note bad">تعذّر فتح أحد الملفات.</div>'; return; }
+    const rows = [], before = ex.results.length;
     for (let i = 0; i < files.length; i++) {
-      out.innerHTML = `<div class="note">⏳ جاري تصحيح الورقة ${i + 1} من ${files.length}…</div>`;
+      setProg(`جاري تصحيح الورقة ${i + 1} من ${files.length}…`, (i + 1) / files.length);
       const src = files[i].src, res = await scanSheet(ex, src);
       const st = !res.error && res.idOk && res.id ? findStudent(ex, res.id) : null;
       const dup = st && ex.results.some(r => String(r.num) === String(st.num));
@@ -470,9 +494,10 @@ function gradeTab(ex, el) {
     const summary = `<div class="card"><h3>تم تصحيح ${rows.filter(r => r.ok).length} من ${files.length} ورقة تلقائيًا</h3><div class="tbl"><table><tr><th>#</th><th>الملف</th><th>الطالب</th><th>الاختيار من متعدد</th><th>الحالة</th></tr>
     ${rows.map((r, i) => `<tr><td>${i + 1}</td><td><small>${esc(r.f)}</small></td><td>${r.st ? esc(r.st.name) : '—'}</td><td>${r.ok ? `${r.sc.mcq} / ${ex.q * ex.mark}` : '—'}</td><td>${r.ok ? '<span class="pill ok">حُفظت</span>' : `<span class="pill warn">${r.why}</span>`}</td></tr>`).join('')}</table></div>
     ${queue.length ? `<button class="btn gold" id="rv">مراجعة ${queue.length} ورقة الآن</button>` : ''} <a href="#/e/${ex.id}/results">عرض كل النتائج ←</a><p class="mut" style="font-size:13px">درجات المقالي تُدخل من تبويب النتائج.</p></div>`;
-    out.innerHTML = summary;
-    const nextQ = () => { const it = queue.shift(); if (!it) { out.innerHTML = `<div class="note">✔ انتهت مراجعة الدفعة. <a href="#/e/${ex.id}/results">عرض النتائج ←</a></div>`; return; } review(it.src, it.res, nextQ); };
-    if (queue.length) $('#rv').onclick = nextQ;
+    prog.hidden = true;
+    const total = queue.length;
+    const nextQ = () => { const it = queue.shift(); if (!it) { out.innerHTML = `<div class="gcard big" style="text-align:center"><div style="font-size:46px">🎉</div><h3 style="justify-content:center">انتهى التصحيح: حُفظت ${ex.results.length - before} ورقة من ${files.length}</h3><a class="btn gold big shine" href="#/e/${ex.id}/results">📊 عرض النتائج</a></div>`; return; } review(it.src, it.res, nextQ, `ورقة ${total - queue.length} من ${total} للمراجعة`); };
+    if (queue.length) nextQ(); else out.innerHTML = summary;
   };
 }
 
