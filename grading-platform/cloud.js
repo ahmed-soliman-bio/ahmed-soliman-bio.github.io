@@ -8,7 +8,7 @@ const FB_CONFIG = {
   appId: "1:326636425859:web:a55e19434199b41bd781b6"
 };
 // صاحب المنصة: له صلاحية التعديل. أي حساب آخر يُضاف في Firebase يكون للاطلاع والتصدير فقط.
-const OWNER_EMAILS = ['tr.ahmed.suleiman@gmail.com'];
+const OWNER_EMAILS = ['tr.ahmed.soliman@gmail.com'];
 
 firebase.initializeApp(FB_CONFIG);
 const auth = firebase.auth();
