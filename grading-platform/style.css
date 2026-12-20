@@ -194,3 +194,8 @@ body.ro .own{display:none!important}
 .sched .btn.light{position:relative;width:100%}
 .srowE{display:grid;grid-template-columns:1.4fr 1fr .8fr auto;gap:6px;margin-top:6px}.srowE input{margin:0}
 @media(max-width:600px){.srowE{grid-template-columns:1fr 1fr}}
+/* v10: أدوات المنصة */
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tool{font:inherit;cursor:pointer;text-align:center;background:#fff;border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:16px;padding:14px 10px;box-shadow:0 3px 12px rgba(11,77,31,.06);transition:transform .2s,box-shadow .2s}
+.tool:hover{transform:translateY(-4px);box-shadow:0 10px 22px rgba(11,77,31,.15)}
+.tool span{display:block;font-size:30px}.tool b{display:block;color:var(--g);margin:6px 0 4px}.tool small{color:var(--mut);font-size:12.5px}

@@ -1,6 +1,6 @@
 /* يعمل بدون إنترنت: الشبكة أولًا ثم النسخة المحفوظة */
-const C = 'grading-v9';
-const CORE = ['./', 'index.html', 'style.css?v=9', 'omr.js?v=9', 'app.js?v=9', 'cloud.js?v=9', 'logo.png', 'icon-192.png', 'manifest.webmanifest',
+const C = 'grading-v10';
+const CORE = ['./', 'index.html', 'style.css?v=10', 'omr.js?v=10', 'app.js?v=10', 'cloud.js?v=10', 'logo.png', 'icon-192.png', 'manifest.webmanifest',
   'vendor/chart.umd.min.js', 'vendor/xlsx.full.min.js', 'vendor/firebase-app-compat.js', 'vendor/firebase-auth-compat.js', 'vendor/firebase-firestore-compat.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

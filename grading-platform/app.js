@@ -92,6 +92,48 @@ function route() {
   home();
 }
 
+/* أدوات الصفحة الرئيسية: [أيقونة، اسم، وصف، للمعلم فقط، الإجراء] */
+function pickExam(title, go) {
+  const list = db.exams.slice().reverse();
+  if (!list.length) return alert('لا توجد اختبارات بعد. أنشئ اختبارًا من صفحة المادة.');
+  if (list.length === 1) return go(list[0]);
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card"><h3>${title}: اختر الاختبار</h3><div class="list">${list.map(e => { const s = db.subjects.find(x => x.id === e.subjectId) || {}; return `<div class="item"><div><b>${esc(s.icon || '')} ${esc(s.name || '')} – ${esc(e.name)}</b><br><small>${esc(e.date)} · ${e.results.length} ورقة</small></div><button class="btn sm" data-id="${e.id}">اختيار</button></div>`; }).join('')}</div>
+  <div class="row" style="margin-top:10px"><button class="btn light" id="cx">إلغاء</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#cx').onclick = () => m.remove();
+  m.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { m.remove(); go(db.exams.find(e => e.id === b.dataset.id)); });
+}
+function findStudentModal() {
+  const all = [...new Map(Object.values(db.rosters).flat().map(r => [String(r.num), r])).values()];
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card"><h3>👤 ملف الطالب</h3><input id="q" placeholder="اكتب اسم الطالب أو رقمه"><div id="res" class="list"></div><div class="row" style="margin-top:10px"><button class="btn light" id="cx">إغلاق</button></div></div>`;
+  document.body.appendChild(m);
+  const q = m.querySelector('#q'); q.focus();
+  q.oninput = () => { const t = q.value.trim(); m.querySelector('#res').innerHTML = (t ? all.filter(r => r.name.includes(t) || String(r.num).includes(t)).slice(0, 12) : []).map(r => `<div class="item"><div><b>${esc(r.name)}</b><br><small>${esc(r.num)} · ${esc(r.section)}</small></div><a class="btn sm" href="#/st/${encodeURIComponent(r.num)}">فتح الملف</a></div>`).join(''); };
+  m.onclick = e => { if (e.target.id === 'cx' || e.target.closest('a')) m.remove(); };
+}
+let installEvt; addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+function installHelp() {
+  if (installEvt) return installEvt.prompt();
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card"><h3>📱 تثبيت المنصة كتطبيق</h3>
+  <p><b>آيفون / آيباد (Safari):</b> اضغط زر المشاركة <b>⬆️</b> ثم «إضافة إلى الشاشة الرئيسية».</p>
+  <p><b>ماك (Safari):</b> من قائمة «ملف» اختر «إضافة إلى Dock».</p>
+  <p><b>أندرويد أو Chrome:</b> من القائمة ⋮ اختر «تثبيت التطبيق».</p>
+  <p class="mut">بعد التثبيت تفتح المنصة بأيقونة المدرسة مثل أي تطبيق، وتعمل حتى لو كان الإنترنت ضعيفًا.</p>
+  <div class="row"><button class="btn" id="cx">تم</button></div></div>`;
+  document.body.appendChild(m); m.querySelector('#cx').onclick = () => m.remove();
+}
+const TOOLS = [
+  ['📷', 'تصحيح بالتظليل', 'اطبع ورقة التظليل وصوّر أوراق الطلاب', true, () => pickExam('التصحيح', e => location.hash = `#/e/${e.id}/grade`)],
+  ['📱', 'تطبيق على الجوال', 'ثبّت المنصة على الشاشة الرئيسية', false, installHelp],
+  ['👤', 'ملف الطالب', 'تطور درجات أي طالب في كل المواد', false, findStudentModal],
+  ['🖨️', 'تقرير الإدارة PDF', 'تقرير جاهز للطباعة بضغطة', false, () => pickExam('تقرير الإدارة', e => adminReport(e, db.subjects.find(x => x.id === e.subjectId)))],
+  ['🔍', 'الصعوبة والتمييز', 'جودة كل سؤال في الاختبار', false, () => pickExam('تحليل الأسئلة', e => location.hash = `#/e/${e.id}/analysis`)],
+  ['📤', 'بطاقة ولي الأمر', 'صورة نتيجة الطالب للواتساب', false, () => pickExam('بطاقات أولياء الأمور', e => location.hash = `#/e/${e.id}/results`)],
+  ['📅', 'جدول الاختبارات', 'المواعيد والعدّ التنازلي', true, schedEditor],
+];
 function home() {
   const VALUES = [['💎','الإحسان','إتقان المنسوب لعمله وإجادته لكل كبيرة وصغيرة داخل البيئة المدرسية وخارجها، والإحسان جزء من عقيدة المسلم.'],['🌟','القدوة','أن يكون المنسوب المثل الأعلى الذي يُقتدى به في تصرفاته وأفعاله، حيث يطابق قوله عمله وتصرفه؛ لأن المتعلم يتعلم بالقدوة أكثر من تعلمه من النص والمحاضرة.'],['😊','البهجة','هي شعور يكون بابتسامة أو ضحكة وتنتقل إلى من حولنا، فتعاملنا مع أحباب الله يحتم علينا إضافة البهجة إلى بيئة المدارس.'],['⚡','الإيجابية','الحافز الذي يدفعنا للنجاح وتحقيق الأهداف رغمًا عن التحديات، والإيمان أن قادم الأيام أجمل، ويكون ذلك من خلال ما نقوم به اليوم دون تذمر أو استثقال أو جفاف.'],['🔥','الشغف','هو الحافز والداعم لنا لهذه الرسالة النبيلة، فلا نيأس حتى نصل إلى غايتنا لنكون المدرسة الأنموذج في الشرق الأوسط.']];
   app.innerHTML = `<div class="home"><div class="mainc"><section class="hero reveal"><img class="glow" src="logo.png?v=6" alt="شعار المدرسة"><h2>مرحبًا بك في منصة التصحيح الإلكتروني</h2>
@@ -101,6 +143,8 @@ function home() {
     const n = db.exams.filter(e => e.subjectId === s.id).length;
     return `<a class="card subj reveal" style="animation-delay:${.1 + i * .1}s" href="#/s/${s.id}"><span class="ic">${esc(s.icon)}</span><b>${esc(s.name)}</b><small>${n} اختبار</small></a>`;
   }).join('')}<div class="card subj add reveal own" style="animation-delay:${.1 + db.subjects.length * .1}s" id="addSubj"><span class="ic">➕</span><b>إضافة مادة</b></div></div>
+  <div class="sec-title"><h2>أدوات المنصة</h2></div>
+  <div class="tools">${TOOLS.filter(t => EDIT || !t[3]).map((t, i) => `<button class="tool reveal" style="animation-delay:${i * .06}s" data-t="${i}"><span>${t[0]}</span><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>
   <div class="note reveal" style="margin-top:18px;animation-delay:.5s">طريقة العمل: اختر المادة ← أنشئ اختبارًا وأدخل نموذج الإجابة ← صوّر أوراق التظليل ← تظهر الدرجات والإحصائيات ويمكن تصديرها Excel.</div>
   <div class="sec-title"><h2>رؤيتنا ورسالتنا</h2></div>
   <section class="vm"><div class="vmc reveal"><i>◎</i><h3>الرؤية</h3><p>أن نكون المؤسسة التعليمية الأنموذج في الشرق الأوسط من حيث تميز الخريجين من الناحية الشخصية والأخلاقية.</p></div>
@@ -112,6 +156,7 @@ function home() {
   ${schedHTML()}${EDIT ? '<button class="btn sm light" id="editSched" style="margin-top:10px">✏️ تعديل الجدول</button>' : ''}</div></aside></div>`;
   tickCountdown();
   EDIT && ($('#editSched').onclick = schedEditor);
+  app.querySelectorAll('.tool').forEach(b => b.onclick = () => TOOLS[+b.dataset.t][4]());
   EDIT && ($('#addSubj').onclick = () => {
     const name = prompt('اسم المادة الجديدة:'); if (!name) return;
     const id = uid(); db.subjects.push({id, name: name.trim(), icon: '📘'}); db.rosters[id] = []; save(); home();
