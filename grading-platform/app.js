@@ -1,6 +1,4 @@
-/* منصة التصحيح الإلكتروني – نسخة العرض (المرحلة الأولى)
-   كل البيانات تُحفظ في متصفح الجهاز (localStorage). */
-const KEY = 'grading-platform-v1';
+/* منصة التصحيح الإلكتروني – البيانات محفوظة سحابيًا (cloud.js) */
 const L = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 const PASS = 0.5, TOP = 0.9, WEAK = 0.6;
 const $ = s => document.querySelector(s);
@@ -49,12 +47,7 @@ function seed() {
   return {subjects, rosters: Object.fromEntries(subjects.map(s => [s.id, roster])), exams};
 }
 
-let db;
-try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-if (!db || !db.subjects) { db = seed(); save(); }
-db.exams.forEach(e => e.name = e.name.replace(' (مثال)', ''));
-function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
-$('#reset').onclick = e => { e.preventDefault(); if (confirm('ستُحذف كل البيانات المحفوظة في هذا الجهاز وتعود البيانات التجريبية. متابعة؟')) { db = seed(); save(); location.hash = '#/'; route(); } };
+let db = null, EDIT = false; // يُحمَّلان من cloud.js بعد تسجيل الدخول
 
 /* ---------- الحساب ---------- */
 function score(ex, r) {
@@ -84,6 +77,7 @@ const secRows = (ex, sec) => ex.results.filter(r => !sec || r.section === sec);
 /* ---------- التوجيه ---------- */
 window.addEventListener('hashchange', route);
 function route() {
+  if (!db) return;
   charts.forEach(c => c.destroy()); charts = [];
   const [, page, id, tab] = location.hash.split('/');
   if (page === 's') return subjectPage(id);
@@ -93,13 +87,13 @@ function route() {
 
 function home() {
   const VALUES = [['💎','الإحسان','إتقان المنسوب لعمله وإجادته لكل كبيرة وصغيرة داخل البيئة المدرسية وخارجها، والإحسان جزء من عقيدة المسلم.'],['🌟','القدوة','أن يكون المنسوب المثل الأعلى الذي يُقتدى به في تصرفاته وأفعاله، حيث يطابق قوله عمله وتصرفه؛ لأن المتعلم يتعلم بالقدوة أكثر من تعلمه من النص والمحاضرة.'],['😊','البهجة','هي شعور يكون بابتسامة أو ضحكة وتنتقل إلى من حولنا، فتعاملنا مع أحباب الله يحتم علينا إضافة البهجة إلى بيئة المدارس.'],['⚡','الإيجابية','الحافز الذي يدفعنا للنجاح وتحقيق الأهداف رغمًا عن التحديات، والإيمان أن قادم الأيام أجمل، ويكون ذلك من خلال ما نقوم به اليوم دون تذمر أو استثقال أو جفاف.'],['🔥','الشغف','هو الحافز والداعم لنا لهذه الرسالة النبيلة، فلا نيأس حتى نصل إلى غايتنا لنكون المدرسة الأنموذج في الشرق الأوسط.']];
-  app.innerHTML = `<div class="home"><div class="mainc"><section class="hero reveal"><img class="glow" src="logo.png?v=5" alt="شعار المدرسة"><h2>مرحبًا بك في منصة التصحيح الإلكتروني</h2>
+  app.innerHTML = `<div class="home"><div class="mainc"><section class="hero reveal"><img class="glow" src="logo.png?v=6" alt="شعار المدرسة"><h2>مرحبًا بك في منصة التصحيح الإلكتروني</h2>
   <p>صوّر ورقة الطالب، والمنصة تصحح وتحلل وتستخرج النتائج في ثوانٍ</p><span class="motto">شعارنا: لنتقن فن الحياة</span></section>
   <div class="sec-title"><h2>المواد الدراسية</h2></div>
   <div class="grid">${db.subjects.map((s, i) => {
     const n = db.exams.filter(e => e.subjectId === s.id).length;
     return `<a class="card subj reveal" style="animation-delay:${.1 + i * .1}s" href="#/s/${s.id}"><span class="ic">${esc(s.icon)}</span><b>${esc(s.name)}</b><small>${n} اختبار</small></a>`;
-  }).join('')}<div class="card subj add reveal" style="animation-delay:${.1 + db.subjects.length * .1}s" id="addSubj"><span class="ic">➕</span><b>إضافة مادة</b></div></div>
+  }).join('')}<div class="card subj add reveal own" style="animation-delay:${.1 + db.subjects.length * .1}s" id="addSubj"><span class="ic">➕</span><b>إضافة مادة</b></div></div>
   <div class="note reveal" style="margin-top:18px;animation-delay:.5s">طريقة العمل: اختر المادة ← أنشئ اختبارًا وأدخل نموذج الإجابة ← صوّر أوراق التظليل ← تظهر الدرجات والإحصائيات ويمكن تصديرها Excel.</div>
   <div class="sec-title"><h2>رؤيتنا ورسالتنا</h2></div>
   <section class="vm"><div class="vmc reveal"><i>◎</i><h3>الرؤية</h3><p>أن نكون المؤسسة التعليمية الأنموذج في الشرق الأوسط من حيث تميز الخريجين من الناحية الشخصية والأخلاقية.</p></div>
@@ -110,10 +104,10 @@ function home() {
   <aside class="side"><div class="sched reveal"><div class="sh"><span>📅</span><div><b>جدول الاختبارات النهائية</b><small>الفصل الدراسي الأول 2027</small></div></div>
   ${db.subjects.slice(0, 4).map(s => `<div class="srow"><span>${esc(s.icon)} ${esc(s.name)}</span><i class="sk"></i></div>`).join('')}
   <div class="soonb">قريبًا</div><p>سيُعلن الجدول هنا فور اعتماده</p></div></aside></div>`;
-  $('#addSubj').onclick = () => {
+  EDIT && ($('#addSubj').onclick = () => {
     const name = prompt('اسم المادة الجديدة:'); if (!name) return;
     const id = uid(); db.subjects.push({id, name: name.trim(), icon: '📘'}); db.rosters[id] = []; save(); home();
-  };
+  });
 }
 
 function subjectPage(id) {
@@ -123,7 +117,7 @@ function subjectPage(id) {
   const secs = [...new Set(roster.map(r => r.section))];
   app.innerHTML = `<div class="crumb"><a href="#/">الرئيسية</a> › ${esc(s.name)}</div>
   <h2>${esc(s.icon)} ${esc(s.name)}</h2>
-  <div class="row" style="margin-bottom:12px"><button class="btn" id="newEx">＋ اختبار جديد</button>
+  <div class="row own" style="margin-bottom:12px"><button class="btn" id="newEx">＋ اختبار جديد</button>
   <label class="btn light" style="margin:0">📥 رفع كشف الطلاب (Excel)<input type="file" id="rosterF" accept=".xlsx,.xls,.csv" hidden></label>
   ${s.id.length > 4 ? `<button class="btn light" id="delSubj">حذف المادة</button>` : ''}</div>
   <div class="card list">${exams.length ? exams.map(e => {
@@ -131,6 +125,7 @@ function subjectPage(id) {
     return `<div class="item"><div><b>${esc(e.name)}</b><br><small>${e.q} سؤالًا · ${e.sections.join('، ')} · ${st.n} ورقة مصححة</small></div><a class="btn sm" href="#/e/${e.id}">فتح</a></div>`;
   }).join('') : '<p>لا توجد اختبارات بعد.</p>'}</div>
   <h3>كشف الطلاب</h3><p><small>${roster.length} طالبًا في ${secs.length} شعب (${secs.join('، ') || '—'}). الكشف: عمود رقم الطالب، الاسم الرباعي، الشعبة.</small></p>`;
+  if (!EDIT) return;
   $('#newEx').onclick = () => newExam(s, secs);
   $('#rosterF').onchange = e => readRoster(e.target.files[0], s.id);
   const d = $('#delSubj'); if (d) d.onclick = () => { if (confirm('حذف المادة واختباراتها؟')) { db.subjects = db.subjects.filter(x => x.id !== id); db.exams = db.exams.filter(x => x.subjectId !== id); save(); location.hash = '#/'; } };
@@ -186,11 +181,13 @@ function examPage(id, tab) {
   const ex = db.exams.find(e => e.id === id); if (!ex) return home();
   const s = db.subjects.find(x => x.id === ex.subjectId);
   const T = {grade: '📷 التصحيح', results: '📋 النتائج', stats: '📊 الإحصائيات', analysis: '🔍 تحليل الأسئلة'};
+  if (!EDIT) { delete T.grade; if (tab === 'grade') tab = 'results'; }
   app.innerHTML = `<div class="crumb"><a href="#/">الرئيسية</a> › <a href="#/s/${s.id}">${esc(s.name)}</a> › ${esc(ex.name)}</div>
-  <div class="row" style="justify-content:space-between"><h2>${esc(ex.name)}</h2><button class="btn gold" id="xl">⬇️ تصدير Excel</button></div>
+  <div class="row" style="justify-content:space-between"><h2>${esc(ex.name)}</h2><div class="row"><button class="btn gold" id="xl">⬇️ تصدير Excel</button>${EDIT ? '<button class="btn light" id="delEx">🗑️ حذف الاختبار</button>' : ''}</div></div>
   <p><small>${ex.q} سؤالًا × ${ex.opts} بدائل · درجة السؤال ${ex.mark} · المقالي ${ex.essayMax} · الشعب: ${ex.sections.join('، ')}</small></p>
   <div class="tabs">${Object.entries(T).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" onclick="location.hash='#/e/${ex.id}/${k}'">${t}</button>`).join('')}</div><div id="tab"></div>`;
   $('#xl').onclick = () => exportXL(ex, s);
+  if (EDIT) $('#delEx').onclick = () => { if (confirm(`حذف «${ex.name}» ونتائجه نهائيًا؟`)) { db.exams = db.exams.filter(x => x.id !== ex.id); save(); location.hash = '#/s/' + s.id; } };
   ({grade: gradeTab, results: resultsTab, stats: statsTab, analysis: analysisTab})[tab](ex, $('#tab'));
 }
 
@@ -285,7 +282,7 @@ function resultsTab(ex, el, sec = '') {
   el.innerHTML = `<div class="row" style="margin-bottom:10px">${secSelect(ex, sec)}<small>${rows.length} طالبًا · درجة المقالي قابلة للتعديل مباشرة</small></div>
   <div class="tbl"><table><tr><th>رقم الطالب</th><th>الاسم الرباعي</th><th>الشعبة</th><th>اختيار من متعدد</th><th>المقالي</th><th>المجموع</th><th>النسبة</th><th>الحالة</th></tr>
   ${rows.map(({r, s}) => `<tr><td>${esc(r.num)}</td><td>${esc(r.name)}</td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
-  <td><input class="ess" type="number" min="0" max="${ex.essayMax}" step="0.5" value="${s.essay}" data-n="${esc(r.num)}"></td><td><b>${s.total}</b> / ${s.max}</td><td>${Math.round(s.pct * 100)}%</td>
+  <td><input class="ess" ${EDIT ? '' : 'disabled'} type="number" min="0" max="${ex.essayMax}" step="0.5" value="${s.essay}" data-n="${esc(r.num)}"></td><td><b>${s.total}</b> / ${s.max}</td><td>${Math.round(s.pct * 100)}%</td>
   <td>${s.pct >= TOP ? '<span class="pill ok">متفوق</span>' : s.pct < PASS ? '<span class="pill bad">علاجي</span>' : s.pct < WEAK ? '<span class="pill warn">متابعة</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="8">لا توجد نتائج بعد.</td></tr>'}</table></div>`;
   $('#sec').onchange = e => resultsTab(ex, el, e.target.value);
   el.querySelectorAll('.ess').forEach(i => i.onchange = () => {
@@ -350,4 +347,3 @@ function exportXL(ex, s) {
   XLSX.writeFile(wb, `${s.name} - ${ex.name}.xlsx`);
 }
 
-route();

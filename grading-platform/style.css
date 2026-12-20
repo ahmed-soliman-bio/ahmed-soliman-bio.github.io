@@ -164,3 +164,16 @@ main{max-width:1240px}
 .frame-guide{position:absolute;inset:7% 14%;border:3px dashed rgba(246,227,155,.9);border-radius:10px}
 .tabs{scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 @media(max-width:480px){.tabs button{font-size:14px;padding:9px 6px}}
+/* ---- v6 دخول وحفظ سحابي ---- */
+.top{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.top .brand{flex:1;margin:0}
+#userbar{display:flex;gap:8px;align-items:center;color:#fff;font-size:13px;position:relative;z-index:1}
+#userbar .who{opacity:.9}
+.sync{background:rgba(255,255,255,.15);padding:3px 10px;border-radius:20px}
+.sync.err,.sync.off{background:var(--warnb);color:var(--warn)}
+.login{max-width:380px;margin:30px auto;background:#fff;border:1px solid var(--line);border-top:5px solid var(--gold);border-radius:22px;padding:26px 22px;text-align:center;box-shadow:0 14px 40px rgba(11,77,31,.15)}
+.login .glow{height:110px}
+.login form{text-align:right}
+.lerr{color:var(--bad);min-height:1.4em;font-size:14px;margin:8px 0}
+body.locked footer small{display:none}
+body.ro .own{display:none!important}
