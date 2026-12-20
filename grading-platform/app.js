@@ -44,7 +44,7 @@ function seed() {
       });
       return {num: st.num, name: st.name, section: st.section, ans, essay: Math.round((3 + R() * 7) * 2) / 2, demo: true};
     });
-    return {id: 'ex-' + s.id, subjectId: s.id, name: 'الاختبار النهائي (مثال)', q, opts, mark: 1, essayMax: 10, sections, key, results, demo: true, date: '2027-01-10'};
+    return {id: 'ex-' + s.id, subjectId: s.id, name: 'الاختبار النهائي', q, opts, mark: 1, essayMax: 10, sections, key, results, demo: true, date: '2027-01-10'};
   });
   return {subjects, rosters: Object.fromEntries(subjects.map(s => [s.id, roster])), exams};
 }
@@ -52,6 +52,7 @@ function seed() {
 let db;
 try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!db || !db.subjects) { db = seed(); save(); }
+db.exams.forEach(e => e.name = e.name.replace(' (مثال)', ''));
 function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
 $('#reset').onclick = e => { e.preventDefault(); if (confirm('ستُحذف كل البيانات المحفوظة في هذا الجهاز وتعود البيانات التجريبية. متابعة؟')) { db = seed(); save(); location.hash = '#/'; route(); } };
 
@@ -92,7 +93,7 @@ function route() {
 
 function home() {
   const VALUES = [['💎','الإحسان','إتقان المنسوب لعمله وإجادته لكل كبيرة وصغيرة داخل البيئة المدرسية وخارجها، والإحسان جزء من عقيدة المسلم.'],['🌟','القدوة','أن يكون المنسوب المثل الأعلى الذي يُقتدى به في تصرفاته وأفعاله، حيث يطابق قوله عمله وتصرفه؛ لأن المتعلم يتعلم بالقدوة أكثر من تعلمه من النص والمحاضرة.'],['😊','البهجة','هي شعور يكون بابتسامة أو ضحكة وتنتقل إلى من حولنا، فتعاملنا مع أحباب الله يحتم علينا إضافة البهجة إلى بيئة المدارس.'],['⚡','الإيجابية','الحافز الذي يدفعنا للنجاح وتحقيق الأهداف رغمًا عن التحديات، والإيمان أن قادم الأيام أجمل، ويكون ذلك من خلال ما نقوم به اليوم دون تذمر أو استثقال أو جفاف.'],['🔥','الشغف','هو الحافز والداعم لنا لهذه الرسالة النبيلة، فلا نيأس حتى نصل إلى غايتنا لنكون المدرسة الأنموذج في الشرق الأوسط.']];
-  app.innerHTML = `<section class="hero reveal"><img class="glow" src="logo.png?v=4" alt="شعار المدرسة"><h2>مرحبًا بك في منصة التصحيح الإلكتروني</h2>
+  app.innerHTML = `<div class="home"><div class="mainc"><section class="hero reveal"><img class="glow" src="logo.png?v=5" alt="شعار المدرسة"><h2>مرحبًا بك في منصة التصحيح الإلكتروني</h2>
   <p>صوّر ورقة الطالب، والمنصة تصحح وتحلل وتستخرج النتائج في ثوانٍ</p><span class="motto">شعارنا: لنتقن فن الحياة</span></section>
   <div class="sec-title"><h2>المواد الدراسية</h2></div>
   <div class="grid">${db.subjects.map((s, i) => {
@@ -100,14 +101,15 @@ function home() {
     return `<a class="card subj reveal" style="animation-delay:${.1 + i * .1}s" href="#/s/${s.id}"><span class="ic">${esc(s.icon)}</span><b>${esc(s.name)}</b><small>${n} اختبار</small></a>`;
   }).join('')}<div class="card subj add reveal" style="animation-delay:${.1 + db.subjects.length * .1}s" id="addSubj"><span class="ic">➕</span><b>إضافة مادة</b></div></div>
   <div class="note reveal" style="margin-top:18px;animation-delay:.5s">طريقة العمل: اختر المادة ← أنشئ اختبارًا وأدخل نموذج الإجابة ← صوّر أوراق التظليل ← تظهر الدرجات والإحصائيات ويمكن تصديرها Excel.</div>
-  <div class="sec-title"><h2>📅 جدول الاختبارات</h2></div>
-  <div class="soon reveal"><b>قريبًا</b><p>سيُضاف جدول الاختبارات النهائية هنا</p></div>
   <div class="sec-title"><h2>رؤيتنا ورسالتنا</h2></div>
   <section class="vm"><div class="vmc reveal"><i>◎</i><h3>الرؤية</h3><p>أن نكون المؤسسة التعليمية الأنموذج في الشرق الأوسط من حيث تميز الخريجين من الناحية الشخصية والأخلاقية.</p></div>
   <div class="vmc reveal" style="animation-delay:.15s"><i>✦</i><h3>الرسالة</h3><p>تمكين المتعلمين من اكتساب المعارف والمهارات اللازمة ليصبحوا مواطنين مفكرين ومتعلمين مدى الحياة، مساهمين في بناء هذا العالم المتغير، مع التزامهم بالقيم الإسلامية وتمكنهم من لغتهم العربية.</p></div></section>
   <div class="sec-title"><h2>قيم المدارس</h2></div>
   <div class="values">${VALUES.map((v, i) => `<div class="val reveal" style="animation-delay:${i * .08}s"><span>${v[0]}</span><b>${v[1]}</b><small>${v[2]}</small></div>`).join('')}</div>
-  <blockquote class="quote reveal">«المعيار الحقيقي لنجاح المعلم ليس الدرجة التي يحصل عليها طلابه، إنما هو تأثرهم بشخصيته، واقتداؤهم بفضائله»<cite>الدكتور محمد الرشيد – رحمه الله –</cite></blockquote>`;
+  <blockquote class="quote reveal">«المعيار الحقيقي لنجاح المعلم ليس الدرجة التي يحصل عليها طلابه، إنما هو تأثرهم بشخصيته، واقتداؤهم بفضائله»<cite>الدكتور محمد الرشيد – رحمه الله –</cite></blockquote></div>
+  <aside class="side"><div class="sched reveal"><div class="sh"><span>📅</span><div><b>جدول الاختبارات النهائية</b><small>الفصل الدراسي الأول 2027</small></div></div>
+  ${db.subjects.slice(0, 4).map(s => `<div class="srow"><span>${esc(s.icon)} ${esc(s.name)}</span><i class="sk"></i></div>`).join('')}
+  <div class="soonb">قريبًا</div><p>سيُعلن الجدول هنا فور اعتماده</p></div></aside></div>`;
   $('#addSubj').onclick = () => {
     const name = prompt('اسم المادة الجديدة:'); if (!name) return;
     const id = uid(); db.subjects.push({id, name: name.trim(), icon: '📘'}); db.rosters[id] = []; save(); home();
@@ -165,17 +167,17 @@ function newExam(s, secs) {
   <div><label>درجة كل سؤال</label><input id="mk" type="number" value="1" step="0.5" min="0.5"></div>
   <div><label>درجة المقالي (يدوي)</label><input id="es" type="number" value="10" min="0"></div></div>
   <label>الشعب المشمولة</label><input id="sc" value="${esc(secs.join('، ') || '3/1، 3/2')}">
-  <label>نموذج الإجابة (اكتب الحروف بالترتيب، مثل: 1-أ 2-ج 3-ب … أو أجبد…)</label><textarea id="k" placeholder="1-أ 2-ج 3-ب 4-د"></textarea>
-  <div class="note">طريقة ثانية في المرحلة القادمة: تصوير ورقة تظليل مظللة بالإجابات الصحيحة.</div>
+  <label>نموذج الإجابة (اختياري هنا: اكتب الحروف مثل 1-أ 2-ج … أو اتركه فارغًا وتختار الإجابات بالضغط في الخطوة التالية)</label><textarea id="k" placeholder="1-أ 2-ج 3-ب 4-د"></textarea>
+  
   <div class="row"><button class="btn" id="ok">حفظ الاختبار</button><button class="btn light" id="cx">إلغاء</button></div></div>`;
   document.body.appendChild(m);
   m.querySelector('#cx').onclick = () => m.remove();
   m.querySelector('#ok').onclick = () => {
     const v = id => m.querySelector('#' + id).value;
-    const q = +v('q'), opts = +v('o'), key = parseKey(v('k'), q, opts);
+    const q = +v('q'), opts = +v('o'), empty = !v('k').trim(), key = empty ? Array(q).fill(0) : parseKey(v('k'), q, opts);
     if (!key) return alert(`نموذج الإجابة يجب أن يحوي ${q} إجابة من الحروف المسموحة (${L.slice(0, opts).join(' ')}).`);
     const ex = {id: uid(), subjectId: s.id, name: v('n') || 'اختبار', q, opts, mark: +v('mk') || 1, essayMax: +v('es') || 0, sections: v('sc').split(/[،,]/).map(x => x.trim()).filter(Boolean), key, results: [], date: new Date().toISOString().slice(0, 10)};
-    db.exams.push(ex); save(); m.remove(); location.hash = `#/e/${ex.id}`;
+    db.exams.push(ex); save(); m.remove(); location.hash = `#/e/${ex.id}`; if (empty) setTimeout(() => keyEditor(ex, () => route()), 300);
   };
 }
 
@@ -209,23 +211,62 @@ function upsert(ex, rec) {
   save();
 }
 
+function keyEditor(ex, done) {
+  const k = ex.key.slice();
+  const m = document.createElement('div'); m.className = 'modal';
+  const draw = () => m.querySelector('#kg').innerHTML = k.map((a, i) => `<div class="krow"><span>${i + 1}</span>${L.slice(0, ex.opts).map((l, o) => `<button class="kb ${a === o ? 'on' : ''}" data-q="${i}" data-o="${o}">${l}</button>`).join('')}</div>`).join('');
+  m.innerHTML = `<div class="card"><h3>✏️ نموذج الإجابة – اضغط الإجابة الصحيحة لكل سؤال</h3>
+  <label>أو الصق الإجابات مرة واحدة (مثل: 1-أ 2-ج 3-ب … أو أجبد…)</label><div class="row" style="flex-wrap:nowrap"><input id="kt" placeholder="أجبدأ..."><button class="btn sm" id="ka">تطبيق</button></div>
+  <div id="kg" class="kgrid"></div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="ok">💾 حفظ النموذج</button><button class="btn light" id="cx">إلغاء</button></div></div>`;
+  document.body.appendChild(m); draw();
+  m.querySelector('#kg').onclick = e => { const t = e.target.closest('.kb'); if (!t) return; k[+t.dataset.q] = +t.dataset.o; draw(); };
+  m.querySelector('#ka').onclick = () => { const p = parseKey(m.querySelector('#kt').value, ex.q, ex.opts); if (!p) return alert(`اكتب ${ex.q} إجابة من الحروف (${L.slice(0, ex.opts).join(' ')}).`); p.forEach((x, i) => k[i] = x); draw(); };
+  m.querySelector('#cx').onclick = () => m.remove();
+  m.querySelector('#ok').onclick = () => { ex.key = k; save(); m.remove(); done && done(); };
+}
+
+/* كاميرا مباشرة (جوال، آيباد، ماك) مع بديل اختيار صورة */
+function openCamera(onShot) {
+  const fallback = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.capture = 'environment'; i.onchange = () => i.files[0] && onShot(URL.createObjectURL(i.files[0])); i.click(); };
+  if (!navigator.mediaDevices?.getUserMedia) return fallback();
+  const m = document.createElement('div'); m.className = 'modal cam';
+  m.innerHTML = `<div class="card"><h3>📷 ضع الورقة كاملة داخل الإطار</h3><div class="vf"><video autoplay playsinline muted></video><i class="frame-guide"></i></div>
+  <div class="row" style="justify-content:center;margin-top:10px"><button class="btn gold" id="snap">⦿ التقاط</button><button class="btn light" id="file">اختيار صورة</button><button class="btn light" id="cx">إغلاق</button></div></div>`;
+  document.body.appendChild(m);
+  const v = m.querySelector('video'); let stream;
+  const close = () => { stream && stream.getTracks().forEach(t => t.stop()); m.remove(); };
+  navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}}}).then(st => { stream = st; v.srcObject = st; }).catch(() => { close(); fallback(); });
+  m.querySelector('#cx').onclick = close;
+  m.querySelector('#file').onclick = () => { close(); fallback(); };
+  m.querySelector('#snap').onclick = () => { const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); close(); onShot(c.toDataURL('image/jpeg', .85)); };
+}
+
 function gradeTab(ex, el) {
-  el.innerHTML = `<div class="note">في نسخة العرض: الكاميرا تفتح فعلًا، لكن النتيجة <b>توضيحية</b> (قراءة التظليل الحقيقية في المرحلة الثانية مع ورقة التظليل الموحّدة). الأسئلة المظللة بأكثر من خيار تُعلَّم «مراجعة» ولا تُخمَّن.</div>
-  <div class="row"><label class="btn" style="margin:0">📷 صوّر ورقة<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
-  <label class="btn light" style="margin:0">🗂️ تصحيح دفعة (اختيار عدة صور)<input type="file" id="batch" accept="image/*" multiple hidden></label></div>
-  <div id="out" style="margin-top:14px"></div>`;
-  $('#cam').onchange = e => {
-    const f = e.target.files[0]; if (!f) return;
+  el.innerHTML = `<div class="step"><div class="sn">1</div><div class="sb"><h3>نموذج الإجابة</h3>
+  <p class="mut">أدخله مرة واحدة قبل التصحيح، والمنصة تصحح كل الأوراق على أساسه.</p>
+  <div class="keyview">${ex.key.map((a, i) => `<span><small>${i + 1}</small>${L[a]}</span>`).join('')}</div>
+  <div class="row" style="margin-top:10px"><button class="btn light" id="editKey">✏️ إدخال / تعديل بالكتابة</button>
+  <label class="btn light" style="margin:0">📷 تصوير ورقة النموذج المظللة<input type="file" id="keyCam" accept="image/*" hidden></label></div></div></div>
+  <div class="step"><div class="sn">2</div><div class="sb"><h3>تصحيح أوراق الطلاب</h3>
+  <div class="choices"><button class="choice" id="cam"><span>📷</span><b>صوّر ورقة</b><small>تفتح الكاميرا على الجوال أو الآيباد أو الماك، والدرجة تظهر فورًا</small></button>
+  <label class="choice"><span>🗂️</span><b>تصحيح دفعة واحدة</b><small>اختر صور كل الأوراق مرة واحدة، فتُصحَّح تباعًا</small><input type="file" id="batch" accept="image/*" multiple hidden></label></div>
+  <p class="mut" style="font-size:13px">السؤال المظلل بأكثر من خيار أو غير الواضح يُعلَّم «مراجعة» ولا يُخمَّن. قراءة التظليل الفعلية تعمل مع ورقة التظليل الموحّدة (المرحلة الثانية)، والدرجة الظاهرة الآن للعرض.</p></div></div>
+  <div id="out"></div>`;
+  $('#editKey').onclick = () => keyEditor(ex, () => gradeTab(ex, el));
+  $('#keyCam').onchange = () => alert('تم استلام الصورة. قراءة نموذج الإجابة من الورقة المظللة تُفعَّل مع ورقة التظليل الموحّدة في المرحلة الثانية، واستخدم الآن الإدخال بالكتابة.');
+  $('#cam').onclick = () => openCamera(src => {
     const st = pickStudent(ex), ans = demoAnswers(ex);
     const rec = {num: st.num, name: st.name, section: st.section, ans, essay: 0, demo: true};
     const sc = score(ex, rec);
-    $('#out').innerHTML = `<div class="card"><div class="scan"><img src="${URL.createObjectURL(f)}"><div class="badge">${sc.mcq} / ${ex.q * ex.mark}</div></div>
-    <h3>${esc(st.name)} <small>(${esc(st.num)} · ${esc(st.section)})</small> <span class="pill warn">نتيجة توضيحية</span></h3>
+    $('#out').innerHTML = `<div class="card"><div class="scan"><img src="${src}"><div class="badge">${sc.mcq} / ${ex.q * ex.mark}</div></div>
+    <h3>${esc(st.name)} <small>(${esc(st.num)} · ${esc(st.section)})</small></h3>
     <p>صحيح ${sc.correct} من ${ex.q}${sc.flags ? ` · <span class="pill warn">${sc.flags} سؤال للمراجعة</span>` : ''}</p>${bubblesHTML(ex, ans)}
     <label>درجة المقالي (من ${ex.essayMax})</label><input id="ess" type="number" min="0" max="${ex.essayMax}" step="0.5" value="0" style="max-width:140px">
-    <div class="row" style="margin-top:10px"><button class="btn" id="sv">✔ حفظ في النتائج</button></div></div>`;
-    $('#sv').onclick = () => { rec.essay = Math.min(+$('#ess').value || 0, ex.essayMax); upsert(ex, rec); $('#out').innerHTML = `<div class="note">تم حفظ درجة ${esc(st.name)}. صوّر الورقة التالية.</div>`; };
-  };
+    <div class="row" style="margin-top:10px"><button class="btn" id="sv">✔ حفظ والانتقال للورقة التالية</button></div></div>`;
+    $('#out').scrollIntoView({behavior: 'smooth'});
+    $('#sv').onclick = () => { rec.essay = Math.min(+$('#ess').value || 0, ex.essayMax); upsert(ex, rec); $('#out').innerHTML = `<div class="note">تم حفظ درجة ${esc(st.name)}.</div>`; $('#cam').click(); };
+  });
   $('#batch').onchange = e => {
     const files = [...e.target.files]; if (!files.length) return;
     const recs = files.map(() => { const st = pickStudent(ex); const rec = {num: st.num, name: st.name, section: st.section, ans: demoAnswers(ex), essay: 0, demo: true}; upsert(ex, rec); return rec; });

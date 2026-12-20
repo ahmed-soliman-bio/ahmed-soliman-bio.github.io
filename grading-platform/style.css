@@ -125,3 +125,42 @@ footer .by b{background:linear-gradient(90deg,var(--g2),var(--gold),var(--g2));-
 .val small{display:block;margin-top:8px;font-size:14.5px;color:#3a4a40;line-height:1.8}
 .quote{margin:18px 0 0;padding:20px 18px;border-radius:18px;background:linear-gradient(135deg,var(--g),var(--g2));color:#f6e39b;font-size:18px;font-weight:700;text-align:center;line-height:1.9}
 .quote cite{display:block;margin-top:8px;color:#fff;font-size:14px;font-style:normal;opacity:.85}
+/* ---- v5 ---- */
+main{max-width:1240px}
+.home{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+.side{position:sticky;top:14px}
+@media(max-width:900px){.home{grid-template-columns:1fr}.side{position:static;order:-1;margin-top:-4px}.mainc>.hero{}}
+.sched{position:relative;overflow:hidden;border-radius:22px;padding:18px;color:#fff;background:radial-gradient(circle at 0 0,rgba(201,162,39,.35),transparent 50%),linear-gradient(160deg,#06351a,var(--g) 50%,var(--g2));box-shadow:0 12px 30px rgba(11,77,31,.3);border:1px solid rgba(246,227,155,.4)}
+.sched::before{content:"";position:absolute;inset:6px;border:1px dashed rgba(246,227,155,.35);border-radius:17px;pointer-events:none}
+.sh{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.sh>span{font-size:30px;animation:bob 3s ease-in-out infinite}
+.sh b{display:block;color:#f6e39b;font-size:17px}
+.sh small{opacity:.8;font-size:12.5px}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid rgba(255,255,255,.12);font-size:14.5px}
+.sk{display:block;width:80px;height:10px;border-radius:6px;background:linear-gradient(90deg,rgba(255,255,255,.1),rgba(246,227,155,.45),rgba(255,255,255,.1));background-size:200% 100%;animation:sk 1.6s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+.soonb{margin:16px auto 6px;width:max-content;padding:6px 26px;border-radius:30px;background:linear-gradient(135deg,#f6e39b,var(--gold));color:var(--g);font-weight:800;font-size:20px;animation:glowb 2.2s ease-in-out infinite}
+@keyframes glowb{50%{box-shadow:0 0 22px rgba(246,227,155,.85)}}
+.sched p{text-align:center;margin:0;font-size:13px;opacity:.85}
+.step{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 3px 12px rgba(11,77,31,.06)}
+.sn{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:var(--g);background:linear-gradient(135deg,#f6e39b,var(--gold));box-shadow:0 0 12px rgba(201,162,39,.5)}
+.sb{flex:1;min-width:0}.sb h3{margin:4px 0}
+.mut{color:var(--mut);margin:4px 0}
+.keyview{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;margin-top:8px}
+.keyview span{background:var(--g3);border-radius:10px;text-align:center;font-weight:800;color:var(--g);padding:3px 0;font-size:17px}
+.keyview small{display:block;font-size:11px;color:var(--mut);font-weight:500}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:10px 0}
+.choice{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;cursor:pointer;font:inherit;padding:20px 14px;border-radius:18px;border:2px solid var(--g3);background:linear-gradient(180deg,#fff,#f3f8ef);transition:.2s}
+.choice:hover{border-color:var(--gold);transform:translateY(-3px);box-shadow:0 10px 22px rgba(11,77,31,.12)}
+.choice span{font-size:40px}.choice b{color:var(--g);font-size:18px}.choice small{color:var(--mut)}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px;margin-top:12px}
+.krow{display:flex;align-items:center;gap:5px}
+.krow>span{width:26px;font-weight:700;color:var(--mut);text-align:center}
+.kb{width:36px;height:36px;border-radius:50%;border:2px solid #cfd8cc;background:#fff;font:inherit;font-weight:700;cursor:pointer}
+.kb.on{background:var(--g2);border-color:var(--g2);color:#fff}
+.modal .card{width:min(720px,100%)}
+.cam .vf{position:relative;background:#000;border-radius:14px;overflow:hidden}
+.cam video{width:100%;max-height:62vh;display:block}
+.frame-guide{position:absolute;inset:7% 14%;border:3px dashed rgba(246,227,155,.9);border-radius:10px}
+.tabs{scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+@media(max-width:480px){.tabs button{font-size:14px;padding:9px 6px}}
