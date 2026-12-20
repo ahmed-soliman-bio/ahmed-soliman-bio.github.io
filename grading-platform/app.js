@@ -91,11 +91,22 @@ function route() {
 }
 
 function home() {
-  app.innerHTML = `<h2>المواد الدراسية</h2><div class="grid">${db.subjects.map(s => {
+  const VALUES = [['🕌','الإيمان','نعتز بقيمنا الإسلامية'],['🎯','الإتقان','نتقن العمل ونسعى للتميز'],['🤝','الاحترام','نحترم الجميع ونقدّر الاختلاف'],['🛡️','الأمانة','الصدق والنزاهة في كل عمل'],['📚','التعلم المستمر','نتعلم مدى الحياة'],['🌍','المسؤولية','نخدم مجتمعنا ووطننا']];
+  app.innerHTML = `<section class="hero reveal"><img class="glow" src="logo.png" alt="شعار المدرسة"><h2>مرحبًا بك في منصة التصحيح الإلكتروني</h2>
+  <p>صوّر ورقة الطالب، والمنصة تصحح وتحلل وتستخرج النتائج في ثوانٍ</p><span class="motto">شعارنا: لنتقن فن الحياة</span></section>
+  <div class="sec-title"><h2>المواد الدراسية</h2></div>
+  <div class="grid">${db.subjects.map((s, i) => {
     const n = db.exams.filter(e => e.subjectId === s.id).length;
-    return `<a class="card subj" href="#/s/${s.id}"><span class="ic">${esc(s.icon)}</span><b>${esc(s.name)}</b><small>${n} اختبار</small></a>`;
-  }).join('')}<div class="card subj add" id="addSubj"><span class="ic">➕</span><b>إضافة مادة</b></div></div>
-  <div class="note" style="margin-top:18px">طريقة العمل: اختر المادة ← أنشئ اختبارًا وأدخل نموذج الإجابة ← صوّر أوراق التظليل ← تظهر الدرجات والإحصائيات ويمكن تصديرها Excel.</div>`;
+    return `<a class="card subj reveal" style="animation-delay:${.1 + i * .1}s" href="#/s/${s.id}"><span class="ic">${esc(s.icon)}</span><b>${esc(s.name)}</b><small>${n} اختبار</small></a>`;
+  }).join('')}<div class="card subj add reveal" style="animation-delay:${.1 + db.subjects.length * .1}s" id="addSubj"><span class="ic">➕</span><b>إضافة مادة</b></div></div>
+  <div class="note reveal" style="margin-top:18px;animation-delay:.5s">طريقة العمل: اختر المادة ← أنشئ اختبارًا وأدخل نموذج الإجابة ← صوّر أوراق التظليل ← تظهر الدرجات والإحصائيات ويمكن تصديرها Excel.</div>
+  <div class="sec-title"><h2>📅 جدول الاختبارات</h2></div>
+  <div class="soon reveal"><b>قريبًا</b><p>سيُضاف جدول الاختبارات النهائية هنا</p></div>
+  <div class="sec-title"><h2>رؤيتنا ورسالتنا</h2></div>
+  <section class="vm"><div class="vmc reveal"><i>◎</i><h3>الرؤية</h3><p>أن نكون المؤسسة التعليمية الأنموذج في الشرق الأوسط من حيث تميز الخريجين من الناحية الشخصية والأخلاقية.</p></div>
+  <div class="vmc reveal" style="animation-delay:.15s"><i>✦</i><h3>الرسالة</h3><p>تمكين المتعلمين من اكتساب المعارف والمهارات اللازمة ليصبحوا مواطنين مفكرين ومتعلمين مدى الحياة، مساهمين في بناء هذا العالم المتغير، مع التزامهم بالقيم الإسلامية وتمكنهم من لغتهم العربية.</p></div></section>
+  <div class="sec-title"><h2>قيمنا</h2></div>
+  <div class="values">${VALUES.map((v, i) => `<div class="val reveal" style="animation-delay:${i * .08}s"><span>${v[0]}</span><b>${v[1]}</b><small>${v[2]}</small></div>`).join('')}</div>`;
   $('#addSubj').onclick = () => {
     const name = prompt('اسم المادة الجديدة:'); if (!name) return;
     const id = uid(); db.subjects.push({id, name: name.trim(), icon: '📘'}); db.rosters[id] = []; save(); home();
