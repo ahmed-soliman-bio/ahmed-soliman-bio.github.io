@@ -33,37 +33,52 @@ function setSync(state) {
 window.addEventListener('offline', () => setSync('off'));
 window.addEventListener('online', () => setSync('ok'));
 
+// الأدوار: owner (صاحب المنصة) · sup (مشرف قسم: مواد قسمه فقط) · school (الإدارة: اطلاع)
+let ROLE = '', PROFILE = null, loginMsg = '';
+const SCHOOL_EMAIL = 'school@tarbiya-grading.app';
+const deptOfSubject = id => (db && db.subjects.find(x => x.id === id) || {}).dept || 'oth';
+
 function docsOf(d) {
-  const out = {'meta/main': {subjects: d.subjects, schedule: d.schedule || [], signature: d.signature || ''}};
-  Object.entries(d.rosters || {}).forEach(([k, v]) => out['rosters/' + k] = {list: v});
-  d.exams.forEach(e => out['exams/' + e.id] = e);
+  const out = {'meta/main': {schedule: d.schedule || [], signature: d.signature || '', migrated: true}};
+  d.subjects.forEach(x => out['subjects/' + x.id] = x);
+  Object.entries(d.rosters || {}).forEach(([k, v]) => out['rosters/' + k] = {list: v, dept: (d.subjects.find(x => x.id === k) || {}).dept || 'oth'});
+  d.exams.forEach(e => out['exams/' + e.id] = {...e, dept: (d.subjects.find(x => x.id === e.subjectId) || {}).dept || e.dept || 'oth'});
+  if (ROLE === 'owner') Object.entries(d.users || {}).forEach(([k, v]) => out['users/' + k] = v);
   return out;
 }
 
 function save() {
   if (!EDIT || !db) return;
   const now = docsOf(db), batch = fs.batch(); let n = 0;
+  const mine = p => ROLE === 'owner' || !/^(meta|users)\//.test(p); // المشرف لا يكتب الإعدادات العامة
   for (const [path, data] of Object.entries(now)) {
+    if (!mine(path)) continue;
     const s = JSON.stringify(data);
     if (synced[path] !== s) { batch.set(fs.doc(path), JSON.parse(s)); synced[path] = s; n++; }
   }
-  for (const path of Object.keys(synced)) if (!now[path]) { batch.delete(fs.doc(path)); delete synced[path]; n++; }
+  for (const path of Object.keys(synced)) if (!now[path] && mine(path)) { batch.delete(fs.doc(path)); delete synced[path]; n++; }
   if (!n) return;
   setSync(navigator.onLine ? 'saving' : 'off');
-  batch.commit().then(() => setSync('ok')).catch(e => { console.error(e); setSync('err'); alert('تعذّر الحفظ: ' + (e.code === 'permission-denied' ? 'هذا الحساب للاطلاع فقط.' : e.message)); });
+  batch.commit().then(() => setSync('ok')).catch(e => { console.error(e); setSync('err'); alert('تعذّر الحفظ: ' + (e.code === 'permission-denied' ? 'ليست لديك صلاحية على هذه البيانات.' : e.message)); });
 }
 
 async function loadCloud() {
-  const [meta, rosters, exams] = await Promise.all([fs.doc('meta/main').get(), fs.collection('rosters').get(), fs.collection('exams').get()]);
-  if (!meta.exists) {
-    if (!EDIT) return {subjects: [], rosters: {}, exams: []};
-    const d = seed(); db = d; save(); return d;
-  }
-  const d = {subjects: meta.data().subjects || [], schedule: meta.data().schedule || [], signature: meta.data().signature || '', rosters: {}, exams: []};
+  const sup = ROLE === 'sup', depts = sup ? PROFILE.depts.slice(0, 10) : null;
+  const q = c => sup ? (depts.length ? fs.collection(c).where('dept', 'in', depts).get() : Promise.resolve({forEach() {}, empty: true})) : fs.collection(c).get();
+  const [meta, subs, rosters, exams, users] = await Promise.all([fs.doc('meta/main').get(), q('subjects'), q('rosters'), q('exams'), ROLE === 'owner' ? fs.collection('users').get() : Promise.resolve(null)]);
+  if (!meta.exists && ROLE === 'owner') { const d = seed(); d.subjects.forEach(x => x.dept = guessDept(x.name)); d.users = {}; db = d; save(); return d; }
+  const m = meta.exists ? meta.data() : {};
+  const d = {subjects: [], schedule: m.schedule || [], signature: m.signature || '', rosters: {}, exams: [], users: {}};
+  subs.forEach(x => d.subjects.push(x.data()));
+  // ترحيل لمرة واحدة: المواد كانت داخل meta/main
+  if (!d.subjects.length && (m.subjects || []).length && !sup) d.subjects = m.subjects.map(x => ({...x, dept: x.dept || guessDept(x.name)}));
+  d.subjects.sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || String(a.name).localeCompare(String(b.name), 'ar'));
   rosters.forEach(r => d.rosters[r.id] = r.data().list || []);
   exams.forEach(e => d.exams.push(e.data()));
+  users && users.forEach(u => d.users[u.id] = u.data());
   d.exams.sort((a, b) => String(a.date).localeCompare(String(b.date)));
   synced = {}; for (const [p, v] of Object.entries(docsOf(d))) synced[p] = JSON.stringify(v);
+  if (ROLE === 'owner' && (!m.migrated || d.exams.some(e => !e.dept))) { synced = {}; db = d; save(); } // يكتب المواد والأقسام لأول مرة
   return d;
 }
 
@@ -83,17 +98,27 @@ function loginView(msg = '') {
 
 auth.onAuthStateChanged(async user => {
   const bar = document.getElementById('userbar');
-  if (!user) { db = null; bar.innerHTML = ''; return loginView(); }
-  EDIT = OWNER_EMAILS.includes((user.email || '').toLowerCase());
+  if (!user) { db = null; bar.innerHTML = ''; const m = loginMsg; loginMsg = ''; return loginView(m); }
+  const email = (user.email || '').toLowerCase();
+  ROLE = ''; PROFILE = null;
+  if (OWNER_EMAILS.includes(email)) ROLE = 'owner';
+  else {
+    try { const p = await fs.doc('users/' + email).get(); if (p.exists && p.data().active !== false) { PROFILE = p.data(); ROLE = 'sup'; } } catch (_) {}
+    if (!ROLE && email === SCHOOL_EMAIL) ROLE = 'school';
+  }
+  if (!ROLE) { loginMsg = 'هذا الحساب غير مفعّل أو موقوف. تواصل مع أ. أحمد سليمان.'; return auth.signOut(); }
+  EDIT = ROLE !== 'school';
   document.body.classList.remove('locked');
   document.body.classList.toggle('ro', !EDIT);
-  bar.innerHTML = `<span id="sync" class="sync ok">☁️ محفوظ</span><span class="who">${EDIT ? '👤 المعلم' : '🏫 الإدارة (اطلاع)'}</span><button class="btn sm light" id="logout">خروج</button>`;
+  document.body.classList.toggle('sup', ROLE === 'sup');
+  const who = ROLE === 'owner' ? '👤 المعلم (مدير المنصة)' : ROLE === 'sup' ? `🧑‍🏫 ${esc(PROFILE.name || 'مشرف')} · ${PROFILE.depts.map(deptName).join('، ')}` : '🏫 الإدارة (اطلاع)';
+  bar.innerHTML = `<span id="sync" class="sync ok">☁️ محفوظ</span><span class="who">${who}</span><button class="btn sm light" id="logout">خروج</button>`;
   $("#logout").onclick = () => { if (confirm("تسجيل الخروج من المنصة؟")) auth.signOut(); };
   app.innerHTML = '<p class="mut" style="text-align:center;padding:40px">⏳ جارٍ تحميل البيانات…</p>';
   try {
     db = await loadCloud();
     // جدول المواد العلمية (الفصل الأول 1448هـ) يُعبّأ تلقائيًا إن كان الجدول فارغًا، ويُعدَّل من زر الجدول
-    if (!(db.schedule || []).length || db.schedule.some(x => x.name.includes(' · '))) { db.schedule = SCIENCE_SCHEDULE.map(x => ({...x})); if (EDIT) save(); }
+    if (!(db.schedule || []).length || db.schedule.some(x => x.name.includes(' · '))) { db.schedule = SCIENCE_SCHEDULE.map(x => ({...x})); if (ROLE === 'owner') save(); }
     route();
   }
   catch (e) { console.error(e); app.innerHTML = `<div class="note">تعذّر تحميل البيانات (${esc(e.code || e.message)}).</div>`; }
