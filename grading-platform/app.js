@@ -981,7 +981,7 @@ function gradedSheetHTML(ex, r, subj) {
   <div class="gi"><span class="gnm">الطالب: ${r.crop ? `<img src="${r.crop}" alt="">` : ''}<b>${esc(r.name)}</b></span><span>الشعبة: <b>${esc(r.section)}</b></span><span>صحيح: <b>${s.correct}</b> من ${ex.q}</span>${ex.essayMax ? `<span>المقالي: <b>${s.essay}</b> / ${ex.essayMax}</span>` : ''}<span>النسبة: <b>${Math.round(s.pct * 100)}%</b></span></div>
   <div class="gb">${body}</div>
   <div class="gw">${wrong.length ? `أسئلة الخطأ: <b>${wrong.join('، ')}</b>` : '🌟 إجابات صحيحة بالكامل، ما شاء الله'}</div>
-  <div class="gsig"><div><small>اعتماد مشرف المادة</small>${ex.approved && ex.approved.sig ? `<img src="${ex.approved.sig}">` : ''}${ex.approved ? `<em>${esc(ex.approved.name)}</em>` : ''}</div></div>
+  <div class="gap"><div class="gapb"><b>اعتماد مشرف المادة</b><div class="gapr"><div><small>الاسم</small><span>${ex.approved ? esc(ex.approved.name) : ''}</span></div><div><small>التوقيع</small><span>${ex.approved && ex.approved.sig ? `<img src="${ex.approved.sig}">` : ''}</span></div></div></div></div>
   <div class="gleg">✔ إجابة صحيحة · ✗ إجابة الطالب الخاطئة · الحرف المحاط بالأخضر هو الإجابة الصحيحة</div></div>`;
 }
 
@@ -1004,6 +1004,10 @@ function printGraded(ex, list) {
 .gq i{width:5mm;height:5mm;border-radius:50%;border:.3mm solid #999;display:grid;place-items:center;font-style:normal;font-size:2.7mm;color:#888}
 .gq i.ok{background:#1d9b3c;border-color:#1d9b3c;color:#fff;font-weight:800}.gq i.no{background:#d33;border-color:#d33;color:#fff;font-weight:800}.gq i.key{border:.7mm solid #1d9b3c;color:#1d9b3c;font-weight:800}
 .gw{font-size:3.3mm;background:#fff6e0;border-right:1mm solid #c9a227;padding:1.3mm 3mm;border-radius:1.5mm}
+.gap{display:flex;justify-content:center}.gapb{width:100mm;border:.35mm solid #0b4d1f;border-radius:2.5mm;padding:1.2mm 4mm 1.5mm;text-align:center;background:linear-gradient(#fff,#f6fbf7)}
+.gapb>b{display:block;color:#0b4d1f;font-size:3.6mm;border-bottom:.25mm solid #c9a227;padding-bottom:.8mm;margin:0 18mm 1mm}
+.gapr{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.gapr div{display:flex;flex-direction:column;align-items:center}.gapr small{font-size:2.7mm;color:#666}
+.gapr span{height:9mm;width:100%;border-bottom:.25mm dotted #999;display:flex;align-items:center;justify-content:center;font-size:3.2mm;font-weight:700}.gapr img{max-height:9mm;max-width:100%;object-fit:contain}
 .gsig{display:grid;grid-template-columns:70mm;justify-content:start;gap:4mm}.gsig div{height:18mm!important;display:flex;flex-direction:column;align-items:center}.gsig small{align-self:stretch}.gsig img{max-height:9mm!important;flex:1;object-fit:contain}.gsig em{position:static!important;font-size:2.8mm!important}.gsig div{height:15mm;border:.3mm solid #bbb;border-radius:2mm;position:relative;padding:1mm 2mm;text-align:center}
 .gsig small{display:block;text-align:right;font-size:2.8mm;color:#666}.gsig img{max-height:9mm;max-width:60%}.gsig em{position:absolute;bottom:.6mm;left:2mm;font-style:normal;font-size:2.6mm;color:#555}
 .gleg{font-size:2.6mm;color:#777;text-align:center}
