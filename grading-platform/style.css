@@ -354,3 +354,4 @@ tr.alert td{background:#fdecea}
 .kc{border:1.5px solid #cfe3d5;background:#f3faf5;border-radius:10px;padding:4px 0;font:inherit;font-weight:800;font-size:18px;color:var(--g);cursor:pointer}
 .kc small{display:block;font-size:11px;color:#777;font-weight:400}.kc.miss{background:#fff4e5;border-color:#f0b35a;color:#c26a00}
 @media(max-width:700px){.kimp{grid-template-columns:1fr}.kprev img{max-height:35vh}}
+.rcrop{display:block;height:26px;max-width:220px;object-fit:contain;object-position:right;margin-bottom:2px;mix-blend-mode:multiply}

@@ -627,7 +627,7 @@ function gradeTab(ex, el) {
         if (ans.includes(-2) && !confirm('ما زالت هناك أسئلة للمراجعة، وستُحسب خطأ حتى تعدّلها. حفظ؟')) return;
         if (dupSn && String(dupSn.num) !== String(st.num) && !confirm(`هذه الورقة رقم ${res.sn} محفوظة باسم ${dupSn.name}. حفظها أيضًا باسم ${st.name}؟`)) return;
         if (ex.results.some(r => String(r.num) === String(st.num)) && !confirm(`${st.name} له نتيجة محفوظة. استبدالها؟`)) return;
-        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: ans.slice(), essay: Math.min(+$('#ess').value || 0, ex.essayMax), ...(res.sn ? {sn: res.sn} : {})});
+        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: ans.slice(), essay: Math.min(+$('#ess').value || 0, ex.essayMax), ...(res.sn ? {sn: res.sn} : {}), ...(res.nameThumb ? {crop: res.nameThumb} : {})});
         const sn1 = el.querySelector('#snn'); if (sn1) sn1.innerHTML = snNote(ex);
         if (next) return next();
         const saved = ex.results.find(x => String(x.num) === String(st.num));
@@ -687,11 +687,11 @@ function gradeTab(ex, el) {
       const dup = st && ex.results.some(r => String(r.num) === String(st.num));
       const flags = res.ans.filter(a => a === -2).length;
       if (st && !dup && (mode === 'all' || !flags)) {
-        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: res.ans, essay: 0, ...(res.sn ? {sn: res.sn} : {}), ...(it.byAI ? {ai: it.byAI} : {})});
+        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: res.ans, essay: 0, ...(res.sn ? {sn: res.sn} : {}), ...(it.byAI ? {ai: it.byAI} : {}), ...(res.nameThumb ? {crop: res.nameThumb} : {})});
         Object.assign(row, {ok: true, sc: score(ex, {ans: res.ans}), flags}); continue;
       }
       if (mode === 'all' && !st) { // تُحفظ الدرجة الآن، والاسم يُؤكَّد لاحقًا من شاشة الأسماء
-        k++; const tmp = {num: 'u' + uid(), name: `ورقة بدون اسم ${k}`, section: ex.sections[0] || 'بدون شعبة', ans: res.ans, essay: 0, pending: true, ...(res.nameCrop ? {crop: res.nameCrop} : {}), ...(it.ai && it.ai.read ? {aiRead: it.ai.read} : {}), ...(res.sn ? {sn: res.sn} : {})};
+        k++; const tmp = {num: 'u' + uid(), name: `ورقة بدون اسم ${k}`, section: ex.sections[0] || 'بدون شعبة', ans: res.ans, essay: 0, pending: true, ...(res.nameThumb ? {crop: res.nameThumb} : {}), ...(it.ai && it.ai.read ? {aiRead: it.ai.read} : {}), ...(res.sn ? {sn: res.sn} : {})};
         upsert(ex, tmp); Object.assign(row, {ok: true, pend: true, st: tmp, sc: score(ex, {ans: res.ans}), flags}); continue;
       }
       row.why = dup ? 'محفوظ سابقًا' : !st ? (ex.half ? 'اختيار الاسم' : 'رقم الطالب') : 'أسئلة للمراجعة';
@@ -767,8 +767,8 @@ async function aiResolve(ex, items, setMsg) {
   return '';
 }
 /* شاشة تأكيد الأسماء: صورة الاسم من الورقة + خانة للاسم من الكشف */
-function namesScreen(ex, done) {
-  const P = () => ex.results.filter(r => r.pending), roster = rosterOf(ex);
+function namesScreen(ex, done, only) {
+  const P = () => ex.results.filter(r => r.pending && (!only || r === only)), roster = rosterOf(ex);
   const m = document.createElement('div'); m.className = 'modal';
   const draw = (msg = '') => {
     const list = P();
@@ -777,10 +777,10 @@ function namesScreen(ex, done) {
     <p class="mut">اكتب أول حرفين ويظهر الاسم من الكشف. اترك الخانة فارغة لتأجيلها.</p>${msg ? `<div class="note warn">${esc(msg)}</div>` : ''}
     <datalist id="rl">${roster.map(r => `<option value="${esc(r.name)}">${esc(r.section)}</option>`).join('')}</datalist>
     <div class="nlist">${list.map(r => `<div class="nrow">${r.crop ? `<img src="${r.crop}" alt="">` : '<div class="mut">لا توجد صورة للاسم</div>'}
-      <div class="row" style="gap:8px"><input list="rl" data-n="${esc(r.num)}" value="${esc(r.aiRead || '')}" placeholder="اسم الطالب"><small class="mut">${esc(r.name)} · ${score(ex, r).mcq} / ${ex.q * ex.mark}</small></div></div>`).join('')}</div>
+      <div class="row" style="gap:8px"><input list="rl" data-n="${esc(r.num)}" value="${esc(r.aiRead || (/^ورقة بدون اسم/.test(r.name) ? '' : r.name))}" placeholder="اسم الطالب"><small class="mut">${esc(r.name)} · ${score(ex, r).mcq} / ${ex.q * ex.mark}</small></div></div>`).join('')}</div>
     ${!db.aiKey && list.some(r => r.crop) ? `<div class="note warn">🤖 قراءة الأسماء بالذكاء الاصطناعي غير مفعّلة بعد.${ROLE === 'owner' ? ' <button class="btn sm gold" id="nKey">فعّلها الآن</button>' : ' اطلب من مدير المنصة تفعيلها.'}</div>` : ''}
     <div class="row" style="margin-top:12px">${db.aiKey && list.some(r => r.crop) ? `<button class="btn gold shine" id="nAi">🤖 اقرأ ${list.filter(r => r.crop).length} اسم بالذكاء الاصطناعي</button>` : ''}<button class="btn gold" id="nOk">💾 حفظ الأسماء</button><button class="btn light" id="nCx">إغلاق</button></div></div>`;
-    m.querySelector('#nCx').onclick = () => { m.remove(); done && done(); };
+    m.querySelector('#nCx').onclick = () => { if (only && only.pending && !/^ورقة بدون اسم/.test(only.name)) delete only.pending; m.remove(); done && done(); };
     const nk = m.querySelector('#nKey'); if (nk) nk.onclick = async () => { await aiKeyEditor(); draw(); };
     const ai = m.querySelector('#nAi');
     if (ai) ai.onclick = async () => {
@@ -798,13 +798,31 @@ function namesScreen(ex, done) {
         const st = roster.find(x => x.name === v) || ex.results.find(x => !x.pending && x.name === v);
         const num = st ? st.num : 'h' + uid();
         if (ex.results.some(x => x !== r && String(x.num) === String(num))) return bad.push(v);
-        Object.assign(r, {num, name: st ? st.name : v, section: st ? st.section : r.section}); delete r.pending; delete r.crop; delete r.aiRead;
+        Object.assign(r, {num, name: st ? st.name : v, section: st ? st.section : r.section}); delete r.pending; delete r.aiRead;
         if (r.sn) (ex.snMap ||= {})[r.sn] = {num: r.num, name: r.name, section: r.section};
       });
       save(); draw(bad.length ? `هؤلاء لهم نتيجة محفوظة بالفعل ولم يُكرروا: ${bad.join('، ')}` : '');
     };
   };
   document.body.appendChild(m); draw();
+}
+/* كشف الدرجات للطباعة: الاسم بخط الطالب + الاسم المكتوب + الدرجة */
+function marksList(ex, list, sec) {
+  const subj = (db.subjects.find(x => x.id === ex.subjectId) || {name: ''}).name;
+  const rows = list.slice().sort((a, b) => String(a.section).localeCompare(String(b.section)) || String(a.name).localeCompare(String(b.name), 'ar'));
+  const w = window.open('', '_blank'); if (!w) return alert('اسمح للمتصفح بفتح النوافذ المنبثقة للطباعة.');
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف الدرجات – ${esc(ex.name)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>@page{size:A4;margin:10mm}body{font-family:Tajawal,Arial,sans-serif;color:#1d2a22;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.h{display:flex;align-items:center;gap:4mm;border-bottom:.6mm solid #0b4d1f;padding-bottom:2mm;margin-bottom:3mm}.h img{height:14mm}.h b{display:block;font-size:5mm;color:#0b4d1f}
+table{width:100%;border-collapse:collapse;font-size:3.5mm}th{background:#0b4d1f;color:#fff;padding:1.6mm}td{border-bottom:.2mm solid #ccc;padding:1.2mm 1.6mm;vertical-align:middle}tr:nth-child(even) td{background:#f4f9f5}
+td img{height:7mm;max-width:60mm;object-fit:contain;mix-blend-mode:multiply}.c{text-align:center}.bad{color:#c0392b;font-weight:700}.ft{margin-top:6mm;display:flex;justify-content:space-between;font-size:3.4mm}
+.ap img{height:12mm;vertical-align:middle}</style></head><body>
+<div class="h"><img src="${new URL('logo.png', location.href).href}"><div><b>كشف درجات – ${esc(subj)}</b>${esc(ex.name)}${sec ? ' · الشعبة ' + esc(sec) : ''} · ${rows.length} طالبًا</div></div>
+<table><tr><th>م</th><th>اسم الطالب بخط يده</th><th>اسم الطالب</th><th>الشعبة</th><th>اختيار من متعدد</th>${ex.essayMax ? '<th>المقالي</th>' : ''}<th>المجموع</th><th>النسبة</th></tr>
+${rows.map((r, i) => { const s = score(ex, r); return `<tr><td class="c">${i + 1}</td><td>${r.crop ? `<img src="${r.crop}">` : ''}</td><td><b>${esc(r.name)}</b></td><td class="c">${esc(r.section)}</td><td class="c">${s.mcq}</td>${ex.essayMax ? `<td class="c">${s.essay}</td>` : ''}<td class="c ${s.pct < PASS ? 'bad' : ''}"><b>${s.total}</b> / ${s.max}</td><td class="c">${Math.round(s.pct * 100)}%</td></tr>`; }).join('')}</table>
+<div class="ft"><span>المعلم: ....................</span><span class="ap">اعتماد مشرف المادة: ${ex.approved ? `${ex.approved.sig ? `<img src="${ex.approved.sig}">` : ''} ${esc(ex.approved.name)}` : '....................'}</span></div>
+<script>onload=()=>setTimeout(()=>print(),600)<\/script></body></html>`); w.document.close();
 }
 /* مفتاح Gemini (للمدير) */
 async function aiKeyEditor() {
@@ -960,7 +978,7 @@ function gradedSheetHTML(ex, r, subj) {
   const body = cols.map(c => `<div class="gcol">${c.map(cell).join('')}</div>`).join('');
   return `<div class="gs-sheet"><div class="gh"><img src="${new URL('logo.png', location.href).href}"><div class="gt"><b>مدارس التربية الإسلامية – ورقة نتيجة مصححة</b><span>${esc(subj)} · ${esc(ex.name)} · ${esc(ex.date || '')}</span></div>
   <div class="gsc"><b>${s.total}</b><small>من ${s.max}</small></div></div>
-  <div class="gi"><span>الطالب: <b>${esc(r.name)}</b></span><span>الشعبة: <b>${esc(r.section)}</b></span><span>صحيح: <b>${s.correct}</b> من ${ex.q}</span>${ex.essayMax ? `<span>المقالي: <b>${s.essay}</b> / ${ex.essayMax}</span>` : ''}<span>النسبة: <b>${Math.round(s.pct * 100)}%</b></span></div>
+  <div class="gi"><span class="gnm">الطالب: ${r.crop ? `<img src="${r.crop}" alt="">` : ''}<b>${esc(r.name)}</b></span><span>الشعبة: <b>${esc(r.section)}</b></span><span>صحيح: <b>${s.correct}</b> من ${ex.q}</span>${ex.essayMax ? `<span>المقالي: <b>${s.essay}</b> / ${ex.essayMax}</span>` : ''}<span>النسبة: <b>${Math.round(s.pct * 100)}%</b></span></div>
   <div class="gb">${body}</div>
   <div class="gw">${wrong.length ? `أسئلة الخطأ: <b>${wrong.join('، ')}</b>` : '🌟 إجابات صحيحة بالكامل، ما شاء الله'}</div>
   <div class="gsig"><div><small>اعتماد مشرف المادة</small>${ex.approved && ex.approved.sig ? `<img src="${ex.approved.sig}">` : ''}${ex.approved ? `<em>${esc(ex.approved.name)}</em>` : ''}</div></div>
@@ -980,7 +998,7 @@ function printGraded(ex, list) {
 .gs-sheet{height:148.5mm;padding:7mm 10mm 5mm;display:flex;flex-direction:column;gap:2.2mm;border-bottom:.3mm dashed #aaa}
 .gh{display:flex;align-items:center;gap:4mm}.gh img{height:12mm}.gt{flex:1}.gt b{display:block;color:#0b4d1f;font-size:4.4mm}.gt span{font-size:3.3mm;color:#555}
 .gsc{width:20mm;height:20mm;border-radius:50%;border:1mm solid #c9a227;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b4d1f;color:#f6e39b}.gsc b{font-size:7mm;line-height:1}.gsc small{font-size:2.6mm}
-.gi{display:flex;flex-wrap:wrap;gap:2mm 6mm;font-size:3.4mm;background:#eef6f0;border-radius:2mm;padding:1.6mm 3mm}
+.gi{display:flex;flex-wrap:wrap;align-items:center;gap:2mm 6mm;font-size:3.4mm;background:#eef6f0;border-radius:2mm;padding:1.6mm 3mm}.gnm{display:flex;align-items:center;gap:2mm;flex-basis:100%}.gnm img{height:9mm;max-width:120mm;object-fit:contain;object-position:right;background:#fff;border-radius:1mm;mix-blend-mode:multiply}
 .gb{display:flex;gap:4mm;justify-content:center;flex:1}.gcol{display:flex;flex-direction:column;gap:.9mm}
 .gq{display:flex;align-items:center;gap:1.2mm}.gn{width:6mm;text-align:left;font-weight:800;font-size:3.2mm}
 .gq i{width:5mm;height:5mm;border-radius:50%;border:.3mm solid #999;display:grid;place-items:center;font-style:normal;font-size:2.7mm;color:#888}
@@ -996,15 +1014,17 @@ function printGraded(ex, list) {
 function resultsTab(ex, el, sec = '') {
   const rows = secRows(ex, sec).map(r => ({r, s: score(ex, r)})).sort((a, b) => b.s.total - a.s.total);
   el.innerHTML = `<div class="row" style="margin-bottom:10px">${secSelect(ex, sec)}<small>${rows.length} طالبًا · درجة المقالي قابلة للتعديل مباشرة</small>
-  <button class="btn gold shine" id="prAll">🖨️ طباعة الأوراق المصححة${sec ? ` (${esc(sec)})` : ' (الكل)'}</button></div>
+  <button class="btn shine" id="marks">📋 كشف الدرجات (طباعة)</button><button class="btn gold shine" id="prAll">🖨️ طباعة الأوراق المصححة${sec ? ` (${esc(sec)})` : ' (الكل)'}</button></div>
   <div class="tbl"><table><tr><th>رقم الطالب</th><th>الاسم الرباعي</th><th>الشعبة</th><th>اختيار من متعدد</th><th>المقالي</th><th>المجموع</th><th>النسبة</th><th>الحالة</th><th>ولي الأمر</th></tr>
-  ${rows.map(({r, s}) => `<tr><td>${esc(r.num)}</td><td>${r.pending ? `<span class="pill warn">🟠 ${esc(r.name)}</span>` : `<a href="#/st/${encodeURIComponent(r.num)}">${esc(r.name)}</a>`}${r.ai ? ' <span title="قرأه الذكاء الاصطناعي">🤖</span>' : ''}</td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
+  ${rows.map(({r, s}) => `<tr><td>${esc(r.num)}</td><td>${r.crop ? `<img class="rcrop" src="${r.crop}" alt="">` : ''}${r.pending ? `<span class="pill warn">🟠 ${esc(r.name)}</span>` : `<a href="#/st/${encodeURIComponent(r.num)}">${esc(r.name)}</a>`}${r.ai ? ' <span title="قرأه الذكاء الاصطناعي">🤖</span>' : ''}${EDIT ? ` <button class="btn sm light rnm" data-n="${esc(r.num)}" title="تعديل الاسم">✏️</button>` : ''}</td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
   <td><input class="ess" ${EDIT ? '' : 'disabled'} type="number" min="0" max="${ex.essayMax}" step="0.5" value="${s.essay}" data-n="${esc(r.num)}"></td><td><b>${s.total}</b> / ${s.max}</td><td>${Math.round(s.pct * 100)}%</td>
   <td>${s.pct >= TOP ? '<span class="pill ok">متفوق</span>' : s.pct < PASS ? '<span class="pill bad">علاجي</span>' : s.pct < WEAK ? '<span class="pill warn">متابعة</span>' : ''}</td><td><button class="btn sm light card1" data-n="${esc(r.num)}" title="بطاقة نتيجة لولي الأمر">📤 بطاقة</button> <button class="btn sm light pr1" data-n="${esc(r.num)}" title="طباعة الورقة المصححة">🖨️</button></td></tr>`).join('') || '<tr><td colspan="9">لا توجد نتائج بعد.</td></tr>'}</table></div>`;
   $('#sec').onchange = e => resultsTab(ex, el, e.target.value);
   if (EDIT && ex.results.some(r => r.pending)) { const d = document.createElement('div'); d.className = 'note warn'; d.innerHTML = `🟠 ${ex.results.filter(r => r.pending).length} ورقة اسمها يحتاج تأكيد. <button class="btn sm gold">✍️ تأكيد الأسماء</button>`; el.prepend(d); d.querySelector('button').onclick = () => namesScreen(ex, () => resultsTab(ex, el, sec)); }
   el.querySelectorAll('.card1').forEach(b => b.onclick = () => parentCard(ex, ex.results.find(x => x.num === b.dataset.n)));
   el.querySelectorAll('.pr1').forEach(b => b.onclick = () => printGraded(ex, [ex.results.find(x => x.num === b.dataset.n)]));
+  el.querySelectorAll('.rnm').forEach(b => b.onclick = () => { const r = ex.results.find(x => String(x.num) === b.dataset.n); if (!r) return; r.pending = true; namesScreen(ex, () => resultsTab(ex, el, sec), r); });
+  $('#marks').onclick = () => marksList(ex, rows.map(x => x.r), sec);
   $('#prAll').onclick = () => { if (!ex.approved && !confirm('النتائج لم تُعتمد بعد، فستُطبع خانة «اعتماد مشرف المادة» فارغة.\nللاعتماد بالتوقيع: تبويب «الاعتماد والملاحظات».\nطباعة الآن؟')) return; printGraded(ex, rows.map(x => x.r)); };
   const sg = $('#sig'); if (sg) sg.onclick = () => signaturePad(() => resultsTab(ex, el, sec));
   el.querySelectorAll('.ess').forEach(i => i.onchange = () => {
