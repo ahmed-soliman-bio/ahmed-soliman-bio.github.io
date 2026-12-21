@@ -107,20 +107,20 @@ function supOfDept(dp) {
 }
 /* شريط الأقسام + شريط الأحداث المتحرك */
 function renderBars() {
-  let nav = document.getElementById('deptbar'), tk = document.getElementById('ticker');
-  if (!nav) { const top = document.querySelector('header.top'); tk = document.createElement('div'); tk.id = 'ticker'; nav = document.createElement('nav'); nav.id = 'deptbar'; top.after(tk); tk.after(nav); }
+  const nav = document.getElementById('hdepts'); let tk = document.getElementById('ticker');
+  if (!tk) { tk = document.createElement('div'); tk.id = 'ticker'; document.querySelector('header.top').after(tk); }
   viewDepts();
   const [, page, id] = location.hash.split('/');
   const cur = page === 's' ? ((db.subjects.find(x => x.id === id) || {}).dept || 'oth') : page === 'e' ? ((db.subjects.find(x => x.id === (db.exams.find(e => e.id === id) || {}).subjectId) || {}).dept || '') : CUR_DEPT;
   const cnt = dp => db.exams.filter(e => ((db.subjects.find(x => x.id === e.subjectId) || {}).dept || 'oth') === dp).length;
   const ds = barDepts(), pills = (ROLE !== 'sup' || ds.length > 1 ? [['all', '🏫', ROLE === 'sup' ? 'أقسامي' : 'كل الأقسام', db.exams.filter(e => db.subjects.some(x => x.id === e.subjectId && ds.includes(x.dept || 'oth'))).length, '#C9A227']] : [])
     .concat(ds.map(dp => { const D = DEPTS.find(d => d.id === dp); return [dp, D.icon, D.name, cnt(dp), DCOL[dp]]; }));
-  nav.innerHTML = `<div class="dbar">${pills.map(([k, ic, nm, n, c]) => `<button class="dpill ${k === cur ? 'on' : ''}" data-k="${k}" style="--dc:${c}"><i>${ic}</i><span>${nm}</span>${n ? `<b>${n}</b>` : ''}</button>`).join('')}</div>`;
+  nav.innerHTML = `<div class="dseg">${pills.map(([k, ic, nm, n, c]) => `<button class="dpill ${k === cur ? 'on' : ''}" data-k="${k}" style="--dc:${c}"><i>${ic}</i><span>${nm.replace(/^(الدراسات |اللغة )/, '')}</span>${n ? `<b>${n}</b>` : ''}</button>`).join('')}</div>`;
   nav.querySelectorAll('.dpill').forEach(b => b.onclick = () => { CUR_DEPT = b.dataset.k; localStorage.setItem('dept', CUR_DEPT); if (location.hash.length > 2) location.hash = '#/'; else route(); scrollTo({top: 0, behavior: 'smooth'}); });
   const on = nav.querySelector('.on'); on && on.scrollIntoView({inline: 'center', block: 'nearest'});
   const items = tickerItems();
   const strip = items.map(t => `<span class="tki">${t}</span>`).join('<span class="tks">◆</span>');
-  tk.innerHTML = `<div class="tkl">📢 أهم الأحداث</div><div class="tkw"><div class="tkm" style="animation-duration:${Math.max(25, items.length * 7)}s">${strip}<span class="tks">◆</span>${strip}<span class="tks">◆</span></div></div>`;
+  tk.innerHTML = `<div class="tkl"><i></i>مباشر</div><div class="tkw"><div class="tkm" style="animation-duration:${Math.max(25, items.length * 7)}s">${strip}<span class="tks">◆</span>${strip}<span class="tks">◆</span></div></div>`;
 }
 function tickerItems() {
   const out = [], now = Date.now(), dk = d => new Date(d + 'T12:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {weekday: 'long', day: 'numeric', month: 'long'});

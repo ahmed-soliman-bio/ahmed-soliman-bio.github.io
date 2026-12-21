@@ -28,6 +28,7 @@ let synced = {}; // آخر نسخة محفوظة من كل مستند
 function setSync(state) {
   const el = document.getElementById('sync'); if (!el) return;
   el.className = 'sync ' + state;
+  const d = document.getElementById('sdot'); if (d) { d.className = 'sdot ' + state; d.title = {ok: 'محفوظ', saving: 'جارٍ الحفظ', off: 'بدون إنترنت', err: 'تعذّر الحفظ'}[state]; }
   el.textContent = {ok: '☁️ محفوظ', saving: '⏳ جارٍ الحفظ…', off: '📴 بدون إنترنت، سيُحفظ عند الاتصال', err: '⚠️ تعذّر الحفظ'}[state];
 }
 // العمل بدون إنترنت: عدد التعديلات المحفوظة على الجهاز ولم تُرفع بعد
@@ -94,7 +95,7 @@ async function loadCloud() {
 }
 
 function loginView(msg = '') {
-  document.querySelectorAll('#deptbar,#ticker').forEach(x => x.remove());
+  document.querySelectorAll('#ticker').forEach(x => x.remove()); const hd = document.getElementById('hdepts'); if (hd) hd.innerHTML = '';
   document.body.classList.add('locked');
   app.innerHTML = `<div class="login reveal"><img class="glow" src="logo.png?v=6" alt="">
   <h2>تسجيل الدخول</h2><p class="mut">المنصة خاصة بالمعلم والإدارة. أدخل بيانات الدخول.</p>
@@ -123,8 +124,14 @@ auth.onAuthStateChanged(async user => {
   document.body.classList.remove('locked');
   document.body.classList.toggle('ro', !EDIT);
   document.body.classList.toggle('sup', ROLE === 'sup');
-  const who = ROLE === 'owner' ? '👤 أ. أحمد سليمان (مدير المنصة)' : ROLE === 'sup' ? `🧑‍🏫 ${esc(PROFILE.name || 'مشرف')}${PROFILE.person ? ' (' + esc(PROFILE.person) + ')' : ''} · ${PROFILE.depts.map(deptName).join('، ')}` : '🏫 الإدارة (اطلاع)';
-  bar.innerHTML = `<span id="sync" class="sync ok">☁️ محفوظ</span><span class="who">${who}</span><button class="btn sm light" id="logout">خروج</button>`;
+  const [nm, rl] = ROLE === 'owner' ? ['أ. أحمد سليمان', 'مدير المنصة'] : ROLE === 'sup' ? [PROFILE.person || PROFILE.name || 'مشرف', (PROFILE.person ? PROFILE.name : 'مشرف') + ' · ' + PROFILE.depts.map(deptName).join('، ')] : ['الإدارة', 'اطلاع وتصدير'];
+  const ini = String(nm).replace(/^أ\.\s*/, '').trim()[0] || '؟';
+  bar.innerHTML = `<button class="uchip" id="uchip"><span class="ut"><b>${esc(nm)}</b><small>${esc(rl)}</small></span><i class="sdot ok" id="sdot"></i><span class="av">${esc(ini)}</span></button>
+  <div class="umenu" id="umenu"><div class="umh"><span class="av big">${esc(ini)}</span><div><b>${esc(nm)}</b><small>${esc(rl)}</small><small dir="ltr">${esc(user.email)}</small></div></div>
+  <div id="sync" class="sync ok">☁️ محفوظ</div>${ROLE === 'owner' ? '<a href="#/users">👥 المشرفون والصلاحيات</a><a href="#" id="umAi">🤖 قراءة الأسماء</a>' : ''}<a href="#/">🏠 الرئيسية</a><button id="logout">🚪 تسجيل الخروج</button></div>`;
+  $('#uchip').onclick = e => { e.stopPropagation(); $('#umenu').classList.toggle('open'); };
+  document.addEventListener('click', e => { const m = document.getElementById('umenu'); if (m && !m.contains(e.target)) m.classList.remove('open'); });
+  const umAi = document.getElementById('umAi'); if (umAi) umAi.onclick = e => { e.preventDefault(); aiKeyEditor(); };
   $("#logout").onclick = () => {
     if ((pendingN || !navigator.onLine) && !confirm(`⚠️ ${pendingN ? `فيه ${pendingN} تعديل لم يُرفع للسحابة بعد` : 'أنت بدون إنترنت'}. لو خرجت الآن قد تضيع التعديلات غير المرفوعة.\nالأفضل تنتظر عودة الإنترنت. هل تريد الخروج رغم ذلك؟`)) return;
     if (confirm("تسجيل الخروج من المنصة؟")) auth.signOut();
