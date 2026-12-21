@@ -153,6 +153,7 @@ function route() {
   if (page === 'e') return examPage(id, tab || 'grade');
   if (page === 'st') return studentPage(decodeURIComponent(id));
   if (page === 'users') return usersPage();
+  if (page === 'students') return studentsPage();
   home();
 }
 
@@ -198,6 +199,7 @@ const TOOLS = [
   ['📤', 'بطاقة ولي الأمر', 'صورة نتيجة الطالب للواتساب', false, () => pickExam('بطاقات أولياء الأمور', e => location.hash = `#/e/${e.id}/results`)],
   ['📅', 'جدول الاختبارات', 'المواعيد والعدّ التنازلي', 'owner', schedEditor],
   ['👥', 'المشرفون والصلاحيات', 'حسابات مشرفي الأقسام', 'owner', () => location.hash = '#/users'],
+  ['🎓', 'سجل الطلاب', 'كشوف الصفوف والفصول للمدرسة', false, () => location.hash = '#/students'],
   ['🤖', 'قراءة الأسماء', 'قراءة اسم الطالب المكتوب بخط اليد', 'owner', () => aiKeyEditor()],
 ];
 const toolOK = t => t[3] === 'owner' ? ROLE === 'owner' : EDIT || !t[3];
@@ -236,7 +238,7 @@ function home() {
 function subjectPage(id) {
   const s = db.subjects.find(x => x.id === id); if (!s) return home();
   const exams = db.exams.filter(e => e.subjectId === id).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-  const roster = db.rosters[id] || [];
+  const roster = subjRoster(id);
   const secs = [...new Set(roster.map(r => r.section))];
   const dp = s.dept || 'oth', D = DEPTS.find(d => d.id === dp), col = DCOL[dp] || '#1F6B3A';
   const all = exams.map(e => ({e, st: stats(e, e.results)})), papers = all.reduce((a, x) => a + x.st.n, 0);
@@ -257,11 +259,12 @@ function subjectPage(id) {
         <div class="xacts">${EDIT ? `<button data-go="#/e/${e.id}/grade" title="تصحيح">📷</button>` : ''}<button data-go="#/e/${e.id}/results" title="النتائج">📋</button><button data-go="#/e/${e.id}/stats" title="الإحصائيات">📊</button><button data-go="#/e/${e.id}/review" title="الاعتماد">✔</button></div></div></a>`;
   };
   app.innerHTML = `<div class="crumb"><a href="#/">الرئيسية</a> › ${esc(s.name)}</div>
-  <section class="shero reveal" style="--dc:${col}"><span class="sic">${esc(s.icon)}</span><div class="stx"><h2>${esc(s.name)}</h2><small>${D.icon} قسم ${D.name}${s.stage ? ' · ' + esc(s.stage) : ''}</small></div>
+  <section class="shero reveal" style="--dc:${col}"><span class="sic">${esc(s.icon)}</span><div class="stx"><h2>${esc(s.name)}</h2><small>${D.icon} قسم ${D.name}${s.grade ? ' · ' + esc(s.grade) : s.stage ? ' · ' + esc(s.stage) : ''}</small></div>
     <div class="dst"><div><b>${exams.length}</b><small>اختبار</small></div><div><b>${papers}</b><small>ورقة مصححة</small></div><div><b>${papers ? avgAll + '%' : '—'}</b><small>المتوسط</small></div><div><b>${papers ? passAll + '%' : '—'}</b><small>النجاح</small></div></div></section>
   ${EDIT ? `<div class="sacts"><button class="sact" id="newEx" style="--ac:#1F6B3A"><i>➕</i><b>اختبار جديد</b><small>نموذج، تصحيح، نتائج</small></button>
-    <label class="sact" style="--ac:#1565C0"><i>📥</i><b>كشف الطلاب</b><small>${roster.length ? `${roster.length} طالبًا · تحديث من Excel` : 'رفع من Excel لمطابقة الأسماء'}</small><input type="file" id="rosterF" accept=".xlsx,.xls,.csv" hidden></label>
-    <button class="sact" id="edSubj" style="--ac:#8D5524"><i>✏️</i><b>القسم والمرحلة</b><small>${esc(deptName(dp))}${s.stage ? ' · ' + esc(s.stage) : ''}</small></button>
+    ${s.grade && (db.students || []).some(r => r.grade === s.grade) ? `<a class="sact" href="#/students" style="--ac:#1565C0"><i>🎓</i><b>طلاب ${esc(s.grade)}</b><small>${roster.length} طالبًا من سجل المدرسة</small></a>`
+      : `<label class="sact" style="--ac:#1565C0"><i>📥</i><b>كشف الطلاب</b><small>${roster.length ? `${roster.length} طالبًا · تحديث من Excel` : 'اربط المادة بصفها من ✏️ أو ارفع Excel'}</small><input type="file" id="rosterF" accept=".xlsx,.xls,.csv" hidden></label>`}
+    <button class="sact" id="edSubj" style="--ac:#8D5524"><i>✏️</i><b>القسم والصف</b><small>${esc(deptName(dp))}${s.grade ? ' · ' + esc(s.grade) : ' · اختر الصف'}</small></button>
     ${s.id.length > 4 && ROLE === 'owner' ? `<button class="sact" id="delSubj" style="--ac:#c0392b"><i>🗑️</i><b>حذف المادة</b><small>للمدير فقط</small></button>` : ''}</div>` : ''}
   <div class="sec-title"><h2>الاختبارات</h2></div>
   <div class="xgrid">${all.length ? all.map(card).join('') : `<div class="xempty"><div>📝</div><b>لا توجد اختبارات بعد</b>${EDIT ? '<small>اضغط «اختبار جديد» للبدء</small>' : ''}</div>`}</div>
@@ -282,7 +285,7 @@ function subjectPage(id) {
   if (!EDIT) return;
   $('#newEx').onclick = () => newExam(s, secs);
   $('#edSubj').onclick = () => subjectEditor(s);
-  $('#rosterF').onchange = e => readRoster(e.target.files[0], s.id);
+  const rf = $('#rosterF'); if (rf) rf.onchange = e => readRoster(e.target.files[0], s.id);
   const d = $('#delSubj'); if (d) d.onclick = () => { if (confirm('حذف المادة واختباراتها؟')) { db.subjects = db.subjects.filter(x => x.id !== id); db.exams = db.exams.filter(x => x.subjectId !== id); save(); location.hash = '#/'; } };
 }
 
@@ -317,7 +320,7 @@ function newExam(s, secs) {
   <div><label>درجة كل سؤال</label><input id="mk" type="number" value="1" step="0.5" min="0.5"></div>
   <div><label>درجة المقالي (يدوي)</label><input id="es" type="number" value="10" min="0"></div></div>
   <label>شكل ورقة التظليل</label><select id="fm"><option value="half" selected>نصف ورقة A4 · نسختان في الورقة تُقصّان · بدون رقم (الاسم بخط اليد)</option><option value="top">ورقة A4 · الإجابات في النصف العلوي وتحتها بيانات الطالب ورسالة تشجيعية</option><option value="full">ورقة A4 كاملة بالأعمدة · فيها رقم الطالب</option></select>
-  <label>الشعب المشمولة</label><input id="sc" value="${esc(secs.join('، ') || '3/1، 3/2')}">
+  <label>الفصول المشمولة</label>${secs.length ? `<div class="deptc" id="scb">${secs.map(x => `<label><input type="checkbox" value="${esc(x)}" checked> ${esc(x)} <small class="mut">(${subjRoster(s.id).filter(r => r.section === x).length})</small></label>`).join('')}</div>` : `<input id="sc" value="3/1، 3/2">`}
   <label>نموذج الإجابة (اختياري هنا: اكتب الحروف مثل 1-أ 2-ج … أو اتركه فارغًا وتختار الإجابات بالضغط في الخطوة التالية)</label><textarea id="k" placeholder="1-أ 2-ج 3-ب 4-د"></textarea>
   
   <div class="row"><button class="btn" id="ok">حفظ الاختبار</button><button class="btn light" id="cx">إلغاء</button></div></div>`;
@@ -329,7 +332,7 @@ function newExam(s, secs) {
     const half = v('fm') !== 'full';
     if (half && q > OMR.halfCap(opts)) return alert(`نصف الورقة يتسع حتى ${OMR.halfCap(opts)} سؤالًا مع ${opts} بدائل. اختر الورقة الكاملة أو قلّل الأسئلة.`);
     if (!key) return alert(`نموذج الإجابة يجب أن يحوي ${q} إجابة من الحروف المسموحة (${L.slice(0, opts).join(' ')}).`);
-    const ex = {id: uid(), subjectId: s.id, name: v('n') || 'اختبار', q, opts, mark: +v('mk') || 1, essayMax: +v('es') || 0, sections: v('sc').split(/[،,]/).map(x => x.trim()).filter(Boolean), key, results: [], date: new Date().toISOString().slice(0, 10)};
+    const ex = {id: uid(), subjectId: s.id, name: v('n') || 'اختبار', q, opts, mark: +v('mk') || 1, essayMax: +v('es') || 0, sections: m.querySelector('#scb') ? [...m.querySelectorAll('#scb input:checked')].map(c => c.value) : v('sc').split(/[،,]/).map(x => x.trim()).filter(Boolean), key, results: [], date: new Date().toISOString().slice(0, 10)};
     if (half) ex.half = true;
     if (!empty) ex.keySet = true;
     if (v('fm') === 'top') ex.sheet = 'top';
@@ -361,7 +364,15 @@ function idDigitsFor(ex) {
   const ln = Math.max(0, ...(db.rosters[ex.subjectId] || []).map(r => String(r.num).trim().length));
   return Math.min(8, Math.max(4, ln || 6));
 }
-function rosterOf(ex) { return (db.rosters[ex.subjectId] || []).filter(r => !ex.sections.length || ex.sections.includes(r.section)); }
+function subjRoster(sid) { const s = db.subjects.find(x => x.id === sid) || {}; const reg = s.grade ? (db.students || []).filter(r => r.grade === s.grade) : []; return reg.length ? reg : (db.rosters[sid] || []); }
+function rosterOf(ex) { return subjRoster(ex.subjectId).filter(r => !ex.sections.length || ex.sections.includes(r.section)); }
+// الطلاب بترتيب الكشف مع نتائجهم، والغائب بلا نتيجة، ثم من صُحّح ولم يرد في الكشف
+function ordered(ex, sec) {
+  const R0 = rosterOf(ex).filter(r => !sec || r.section === sec), by = new Map(ex.results.map(r => [String(r.num), r]));
+  const out = R0.map(st => ({st, r: by.get(String(st.num)) || null})); const inR = new Set(R0.map(x => String(x.num)));
+  ex.results.filter(r => !inR.has(String(r.num)) && (!sec || r.section === sec)).forEach(r => out.push({st: r, r}));
+  return out;
+}
 function findStudent(ex, id) {
   if (!/^\d+$/.test(id)) return null;
   return rosterOf(ex).find(r => String(r.num).trim() === id || Number(r.num) === Number(id)) || null;
@@ -845,10 +856,61 @@ async function autoNames(ex, onProg) {
   const left = ex.results.filter(r => r.pending).length;
   return left ? `✔ كُتب ${n} اسم. ${left} ورقة اسمها غير مقروء، اكتبه من زر ✏️.` : '';
 }
+/* ---------- سجل الطلاب الموحد (الصف ← الفصل) ---------- */
+const gradesOf = () => [...new Set((db.students || []).map(r => r.grade))];
+const GRADE_ORDER = ['أول', 'ثاني', 'ثالث', 'رابع', 'خامس', 'سادس', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
+function studentsPage() {
+  const S = db.students || [], own = ROLE === 'owner';
+  const G = gradesOf();
+  app.innerHTML = `<div class="crumb"><a href="#/">الرئيسية</a> › سجل الطلاب</div>
+  <section class="shero reveal" style="--dc:#1565C0"><span class="sic">🎓</span><div class="stx"><h2>سجل الطلاب</h2><small>الصف ← الفصل · يُستخدم لمطابقة الأسماء وترتيب كشوف الدرجات</small></div>
+  <div class="dst"><div><b>${S.length}</b><small>طالب</small></div><div><b>${G.length}</b><small>صف</small></div><div><b>${new Set(S.map(r => r.grade + '|' + r.section)).size}</b><small>فصل</small></div></div></section>
+  ${own ? `<div class="sacts"><label class="sact" style="--ac:#1F6B3A"><i>📥</i><b>رفع كشف (Excel)</b><small>أي ترتيب للأعمدة · كشف نور يعمل</small><input type="file" id="regF" accept=".xlsx,.xls,.csv" multiple hidden></label>
+    <button class="sact" id="regT" style="--ac:#8D5524"><i>📄</i><b>تنزيل قالب فارغ</b><small>الاسم · الصف · الفصل · الرقم</small></button>
+    ${S.length ? '<button class="sact" id="regX" style="--ac:#c0392b"><i>🗑️</i><b>مسح السجل</b><small>للبدء من جديد</small></button>' : ''}</div>` : ''}
+  ${G.length ? G.map(g => { const secs = [...new Set(S.filter(r => r.grade === g).map(r => r.section))], subs = db.subjects.filter(x => x.grade === g);
+    return `<div class="sec-title"><h2>${esc(g)}</h2></div><p class="mut" style="margin-top:-6px">${S.filter(r => r.grade === g).length} طالبًا${subs.length ? ' · المواد: ' + subs.map(x => esc(x.name)).join('، ') : ''}</p>
+    <div class="secg">${secs.map(x => `<button class="secc" data-g="${esc(g)}" data-s="${esc(x)}"><b>${esc(x)}</b><small>${S.filter(r => r.grade === g && r.section === x).length} طالب</small></button>`).join('')}</div>`; }).join('')
+    : `<div class="xempty"><div>🎓</div><b>لم يُرفع سجل الطلاب بعد</b><small>ارفع ملف Excel فيه: اسم الطالب، الصف، الفصل (ورقم الطالب اختياري). أو أرسل الكشف Word/PDF لأحوله لك.</small></div>`}
+  <div id="regL" class="card list" style="display:none;margin-top:10px"></div>`;
+  app.querySelectorAll('.secc').forEach(b => b.onclick = () => { app.querySelectorAll('.secc').forEach(x => x.classList.toggle('on', x === b)); const box = $('#regL'), L4 = S.filter(r => r.grade === b.dataset.g && r.section === b.dataset.s);
+    box.style.display = ''; box.innerHTML = `<div class="item"><b>${esc(b.dataset.g)} · ${esc(b.dataset.s)}</b><span class="mut">${L4.length} طالب</span></div>` + L4.map((r, i) => `<div class="item"><div>${i + 1}. <b>${esc(r.name)}</b>${/^n/.test(r.num) ? '' : ` <small class="mut">${esc(r.num)}</small>`}</div></div>`).join(''); box.scrollIntoView({behavior: 'smooth'}); });
+  if (!own) return;
+  $('#regF').onchange = e => importStudents([...e.target.files]);
+  $('#regT').onclick = () => { const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([['رقم الطالب', 'اسم الطالب الرباعي', 'الصف', 'الفصل'], ['', 'محمد أحمد علي الشهري', 'أول ثانوي', '1/أ']]); ws['!views'] = [{RTL: true}]; ws['!cols'] = [{wch: 14}, {wch: 34}, {wch: 14}, {wch: 10}]; XLSX.utils.book_append_sheet(wb, ws, 'الطلاب'); wb.Workbook = {Views: [{RTL: true}]}; XLSX.writeFile(wb, 'قالب سجل الطلاب.xlsx'); };
+  const x = $('#regX'); if (x) x.onclick = () => { if (confirm('مسح سجل الطلاب كله؟ (لا يمس النتائج المحفوظة)')) { db.students = []; save(); studentsPage(); } };
+}
+async function importStudents(files) {
+  const all = [];
+  for (const f of files) {
+    const wb = XLSX.read(await f.arrayBuffer(), {type: 'array'});
+    for (const sn of wb.SheetNames) {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header: 1, defval: ''}).map(r => r.map(c => String(c).trim()));
+      const hi = rows.findIndex(r => r.some(c => /اسم/.test(c))); const H = hi >= 0 ? rows[hi] : [];
+      const col = re => H.findIndex(c => re.test(c));
+      let cN = col(/اسم/), cG = col(/الصف|المرحلة|الصفوف/), cS = col(/الفصل|الشعبة|فصل|شعبة/), cI = col(/رقم|هوية|سجل|إقامة/);
+      const body = hi >= 0 ? rows.slice(hi + 1) : rows;
+      if (cN < 0) { const w = Math.max(...body.slice(0, 20).map(r => r.length)); let best = -1, bl = 0; for (let c = 0; c < w; c++) { const l = body.slice(0, 20).reduce((a, r) => a + (/[\u0621-\u064A]/.test(r[c] || '') ? (r[c] || '').length : 0), 0); if (l > bl) { bl = l; best = c; } } cN = best; }
+      body.forEach(r => { const name = (r[cN] || '').replace(/\s+/g, ' ').trim(); if (!name || !/[\u0621-\u064A]/.test(name) || name.split(' ').length < 2) return;
+        all.push({name, grade: (cG >= 0 && r[cG]) || '', section: (cS >= 0 && r[cS]) || '', num: (cI >= 0 && r[cI]) || '', sheet: sn}); });
+    }
+  }
+  if (!all.length) return alert('لم أجد أسماء طلاب في الملف. تأكد أن فيه عمودًا عنوانه «اسم الطالب».');
+  let defG = '';
+  if (all.some(r => !r.grade)) { defG = prompt('بعض الطلاب بلا عمود «الصف». اكتب الصف لهم (مثل: أول ثانوي):', 'أول ثانوي'); if (defG === null) return; }
+  all.forEach(r => { r.grade = (r.grade || defG.trim()).replace(/\s+/g, ' ');
+    if (!r.section) r.section = r.sheet && !/^sheet|ورقة/i.test(r.sheet) ? r.sheet : 'فصل 1';
+    r.section = String(r.section).replace(/\s+/g, ''); if (!r.num) r.num = 'n' + [...(r.grade + r.section + r.name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36); delete r.sheet; });
+  const grades = [...new Set(all.map(r => r.grade))];
+  if (!confirm(`وجدت ${all.length} طالبًا في ${grades.length} صف: ${grades.map(g => `${g} (${all.filter(r => r.grade === g).length})`).join('، ')}.\nسيُستبدل كشف هذه الصفوف فقط. متابعة؟`)) return;
+  db.students = (db.students || []).filter(r => !grades.includes(r.grade)).concat(all); save(); studentsPage();
+  const unlinked = db.subjects.filter(s => !s.grade).length; if (unlinked) setTimeout(() => alert(`✔ تم. اربط كل مادة بصفها من صفحة المادة ← ✏️ القسم والصف (${unlinked} مادة غير مربوطة).`), 300);
+}
+
 /* كشف الدرجات للطباعة: الاسم بخط الطالب + الاسم المكتوب + الدرجة */
 function marksList(ex, list, sec) {
   const subj = (db.subjects.find(x => x.id === ex.subjectId) || {name: ''}).name;
-  const rows = list.slice().sort((a, b) => String(a.section).localeCompare(String(b.section)) || String(a.name).localeCompare(String(b.name), 'ar'));
+  const rows = ordered(ex, sec);
   const w = window.open('', '_blank'); if (!w) return alert('اسمح للمتصفح بفتح النوافذ المنبثقة للطباعة.');
   w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>كشف الدرجات – ${esc(ex.name)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
@@ -857,9 +919,9 @@ function marksList(ex, list, sec) {
 table{width:100%;border-collapse:collapse;font-size:3.5mm}th{background:#0b4d1f;color:#fff;padding:1.6mm}td{border-bottom:.2mm solid #ccc;padding:1.2mm 1.6mm;vertical-align:middle}tr:nth-child(even) td{background:#f4f9f5}
 td img{height:7mm;max-width:60mm;object-fit:contain;mix-blend-mode:multiply}.c{text-align:center}.bad{color:#c0392b;font-weight:700}.ft{margin-top:6mm;display:flex;justify-content:space-between;font-size:3.4mm}
 .ap img{height:12mm;vertical-align:middle}</style></head><body>
-<div class="h"><img src="${new URL('logo.png', location.href).href}"><div><b>كشف درجات – ${esc(subj)}</b>${esc(ex.name)}${sec ? ' · الشعبة ' + esc(sec) : ''} · ${rows.length} طالبًا</div></div>
+<div class="h"><img src="${new URL('logo.png', location.href).href}"><div><b>كشف درجات – ${esc(subj)}</b>${esc(ex.name)}${sec ? ' · الشعبة ' + esc(sec) : ''} · ${rows.filter(x => x.r).length} من ${rows.length} طالبًا</div></div>
 <table><tr><th>م</th><th>اسم الطالب بخط يده</th><th>اسم الطالب</th><th>الشعبة</th><th>اختيار من متعدد</th>${ex.essayMax ? '<th>المقالي</th>' : ''}<th>المجموع</th><th>النسبة</th></tr>
-${rows.map((r, i) => { const s = score(ex, r); return `<tr><td class="c">${i + 1}</td><td>${r.crop ? `<img src="${r.crop}">` : ''}</td><td><b>${esc(r.name)}</b></td><td class="c">${esc(r.section)}</td><td class="c">${s.mcq}</td>${ex.essayMax ? `<td class="c">${s.essay}</td>` : ''}<td class="c ${s.pct < PASS ? 'bad' : ''}"><b>${s.total}</b> / ${s.max}</td><td class="c">${Math.round(s.pct * 100)}%</td></tr>`; }).join('')}</table>
+${rows.map(({st, r}, i) => { if (!r) return `<tr><td class="c">${i + 1}</td><td></td><td><b>${esc(st.name)}</b></td><td class="c">${esc(st.section)}</td><td class="c" colspan="${ex.essayMax ? 4 : 3}"><span class="bad">غائب / لم تُصحح</span></td></tr>`; const s = score(ex, r); return `<tr><td class="c">${i + 1}</td><td>${r.crop ? `<img src="${r.crop}">` : ''}</td><td><b>${esc(r.name)}</b></td><td class="c">${esc(r.section)}</td><td class="c">${s.mcq}</td>${ex.essayMax ? `<td class="c">${s.essay}</td>` : ''}<td class="c ${s.pct < PASS ? 'bad' : ''}"><b>${s.total}</b> / ${s.max}</td><td class="c">${Math.round(s.pct * 100)}%</td></tr>`; }).join('')}</table>
 <div class="ft"><span>المعلم: ....................</span><span class="ap">اعتماد مشرف المادة: ${ex.approved ? `${ex.approved.sig ? `<img src="${ex.approved.sig}">` : ''} ${esc(ex.approved.name)}` : '....................'}</span></div>
 <script>onload=()=>setTimeout(()=>print(),600)<\/script></body></html>`); w.document.close();
 }
@@ -885,14 +947,16 @@ function subjectEditor(s, dept) {
   <label>اسم المادة</label><input id="sn" value="${esc(s.name)}" placeholder="مثال: رياضيات 1 – أول ثانوي">
   <div class="form2"><div><label>القسم</label><select id="sd">${DEPTS.filter(d => allowed.includes(d.id)).map(d => `<option value="${d.id}"${d.id === s.dept ? ' selected' : ''}>${d.icon} ${d.name}</option>`).join('')}</select></div>
   <div><label>المرحلة</label><select id="ss"><option value="">—</option>${STAGES.map(x => `<option${x === s.stage ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
-  <div><label>الأيقونة</label><input id="si" value="${esc(s.icon)}" maxlength="4"></div></div>
+  <div><label>الأيقونة</label><input id="si" value="${esc(s.icon)}" maxlength="4"></div>
+  <div><label>الصف (من سجل الطلاب)</label><select id="sg"><option value="">—</option>${gradesOf().map(g => `<option${g === s.grade ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select></div></div>
+  ${gradesOf().length ? '' : '<p class="mut" style="font-size:13px">ارفع سجل الطلاب من «🎓 سجل الطلاب» لتظهر الصفوف هنا.</p>'}
   <div class="row" style="margin-top:12px"><button class="btn" id="ok">💾 حفظ</button><button class="btn light" id="cx">إلغاء</button></div></div>`;
   document.body.appendChild(m);
   m.querySelector('#cx').onclick = () => m.remove();
   m.querySelector('#sn').oninput = e => { if (isNew) { const g = guessDept(e.target.value); if (allowed.includes(g)) m.querySelector('#sd').value = g; } };
   m.querySelector('#ok').onclick = () => {
     const name = m.querySelector('#sn').value.trim(); if (!name) return alert('اكتب اسم المادة.');
-    Object.assign(s, {name, dept: m.querySelector('#sd').value, stage: m.querySelector('#ss').value, icon: m.querySelector('#si').value.trim() || '📘'});
+    Object.assign(s, {name, dept: m.querySelector('#sd').value, stage: m.querySelector('#ss').value, grade: m.querySelector('#sg').value, icon: m.querySelector('#si').value.trim() || '📘'});
     if (isNew) { db.subjects.push(s); db.rosters[s.id] = []; }
     save(); m.remove(); route();
   };
@@ -1294,11 +1358,12 @@ function schedEditor() {
 /* ---------- تصدير Excel ---------- */
 function exportXL(ex, s) {
   const wb = XLSX.utils.book_new();
-  const add = (name, aoa) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!views'] = [{RTL: true}]; ws['!cols'] = aoa[0].map((_, i) => ({wch: i === 1 ? 30 : 14})); XLSX.utils.book_append_sheet(wb, ws, name.replace(/[\\/?*[\]:]/g, '-').slice(0, 31)); };
-  ex.sections.forEach(sc => {
-    const rows = secRows(ex, sc).map(r => ({r, s: score(ex, r)})).sort((a, b) => b.s.total - a.s.total);
-    add('شعبة ' + sc, [['رقم الطالب', 'الاسم الرباعي', 'الشعبة', 'الاختيار من متعدد', 'المقالي', 'المجموع', 'النسبة %', 'أسئلة للمراجعة'],
-      ...rows.map(({r, s}) => [r.num, r.name, r.section, s.mcq, s.essay, s.total, Math.round(s.pct * 100), s.flags])]);
+  const add = (name, aoa) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!views'] = [{RTL: true}]; ws['!cols'] = aoa[0].map((h, i) => ({wch: /الاسم/.test(h) ? 32 : i === 0 ? 5 : 14})); XLSX.utils.book_append_sheet(wb, ws, name.replace(/[\\/?*[\]:]/g, '-').slice(0, 31)); };
+  (ex.sections.length ? ex.sections : ['']).forEach(sc => {
+    const rows = ordered(ex, sc);
+    add(sc ? 'فصل ' + sc : 'الطلاب', [['م', 'رقم الطالب', 'الاسم الرباعي', 'الفصل', 'الاختيار من متعدد', 'المقالي', 'المجموع', 'النسبة %', 'ملاحظة'],
+      ...rows.map(({st, r}, i) => { if (!r) return [i + 1, /^[nh]/.test(st.num) ? '' : st.num, st.name, st.section, '', '', 'غائب', '', 'لم تُصحح له ورقة'];
+        const s = score(ex, r); return [i + 1, /^[nhu]/.test(String(r.num)) ? '' : r.num, r.name, r.section, s.mcq, s.essay, s.total, Math.round(s.pct * 100), s.flags ? s.flags + ' سؤال للمراجعة' : '']; })]);
   });
   add('الإحصائيات', [['الشعبة', 'عدد الطلاب', 'المتوسط', 'أعلى درجة', 'أقل درجة', 'نسبة النجاح %', 'الدرجة الكاملة'],
     ...[...ex.sections, ''].map(sc => { const st = stats(ex, secRows(ex, sc)); return [sc || 'الكل', st.n, r1(st.avg), st.hi, st.lo, Math.round(st.pass * 100), st.max]; })]);

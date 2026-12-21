@@ -50,7 +50,7 @@ const SCHOOL_EMAIL = 'school@tarbiya-grading.app';
 const deptOfSubject = id => (db && db.subjects.find(x => x.id === id) || {}).dept || 'oth';
 
 function docsOf(d) {
-  const out = {'meta/main': {schedule: d.schedule || [], signature: d.signature || '', aiKey: d.aiKey || '', migrated: true}};
+  const out = {'meta/main': {schedule: d.schedule || [], signature: d.signature || '', aiKey: d.aiKey || '', migrated: true}, 'meta/students': {list: d.students || []}};
   d.subjects.forEach(x => out['subjects/' + x.id] = x);
   Object.entries(d.rosters || {}).forEach(([k, v]) => out['rosters/' + k] = {list: v, dept: (d.subjects.find(x => x.id === k) || {}).dept || 'oth'});
   d.exams.forEach(e => out['exams/' + e.id] = {...e, dept: (d.subjects.find(x => x.id === e.subjectId) || {}).dept || e.dept || 'oth'});
@@ -77,10 +77,10 @@ function save() {
 async function loadCloud() {
   const sup = ROLE === 'sup', depts = sup ? PROFILE.depts.slice(0, 10) : null;
   const q = c => sup ? (depts.length ? fs.collection(c).where('dept', 'in', depts).get() : Promise.resolve({forEach() {}, empty: true})) : fs.collection(c).get();
-  const [meta, subs, rosters, exams, users] = await Promise.all([fs.doc('meta/main').get(), q('subjects'), q('rosters'), q('exams'), ROLE === 'owner' ? fs.collection('users').get() : Promise.resolve(null)]);
+  const [meta, subs, rosters, exams, users, stu] = await Promise.all([fs.doc('meta/main').get(), q('subjects'), q('rosters'), q('exams'), ROLE === 'owner' ? fs.collection('users').get() : Promise.resolve(null), fs.doc('meta/students').get().catch(() => null)]);
   if (!meta.exists && ROLE === 'owner') { const d = seed(); d.subjects.forEach(x => x.dept = guessDept(x.name)); d.users = {}; db = d; save(); return d; }
   const m = meta.exists ? meta.data() : {};
-  const d = {subjects: [], schedule: m.schedule || [], signature: m.signature || '', aiKey: m.aiKey || '', rosters: {}, exams: [], users: {}};
+  const d = {subjects: [], schedule: m.schedule || [], signature: m.signature || '', aiKey: m.aiKey || '', rosters: {}, exams: [], users: {}, students: stu && stu.exists ? stu.data().list || [] : []};
   subs.forEach(x => d.subjects.push(x.data()));
   // ترحيل لمرة واحدة: المواد كانت داخل meta/main
   if (!d.subjects.length && (m.subjects || []).length && !sup) d.subjects = m.subjects.map(x => ({...x, dept: x.dept || guessDept(x.name)}));

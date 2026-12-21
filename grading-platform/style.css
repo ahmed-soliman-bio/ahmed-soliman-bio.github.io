@@ -426,3 +426,4 @@ header.top .brand h1{font-size:18px;animation:none;background:none;color:#fff;-w
  #hdepts{order:3;flex-basis:100%;justify-content:flex-start}.uchip .ut{display:none}.uchip{padding:4px}.tabs{top:118px}}
 @media(max-width:600px){header.top .brand p{display:none}header.top .brand h1{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header.top .brand>div{min-width:0}header.top .brand img{height:34px}#hdepts .dpill{padding:6px 10px;font-size:13px}.tabs{top:100px}}
 @media(max-width:600px){.h1x{display:none}header.top .brand h1{font-size:16px}}
+a.sact,a.sact *{text-decoration:none;color:inherit}a.sact b{color:var(--ac)}
