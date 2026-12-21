@@ -83,6 +83,7 @@ async function loadCloud() {
 }
 
 function loginView(msg = '') {
+  document.querySelectorAll('#deptbar,#ticker').forEach(x => x.remove());
   document.body.classList.add('locked');
   app.innerHTML = `<div class="login reveal"><img class="glow" src="logo.png?v=6" alt="">
   <h2>تسجيل الدخول</h2><p class="mut">المنصة خاصة بالمعلم والإدارة. أدخل بيانات الدخول.</p>

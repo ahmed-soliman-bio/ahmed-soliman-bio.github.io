@@ -97,8 +97,56 @@ const secRows = (ex, sec) => ex.results.filter(r => !sec || r.section === sec);
 
 /* ---------- التوجيه ---------- */
 window.addEventListener('hashchange', route);
+const DCOL = {sci: '#2E7D32', math: '#1565C0', isl: '#00796B', ar: '#8D5524', en: '#6A1B9A', soc: '#E65100', oth: '#546E7A'};
+let CUR_DEPT = localStorage.getItem('dept') || 'all';
+const barDepts = () => ROLE === 'sup' ? myDepts() : DEPTS.filter(d => d.id !== 'oth' || db.subjects.some(x => (x.dept || 'oth') === 'oth')).map(d => d.id);
+const viewDepts = () => { const ok = myDepts(); if (CUR_DEPT !== 'all' && !ok.includes(CUR_DEPT)) CUR_DEPT = 'all'; if (CUR_DEPT === 'all' && ROLE === 'sup' && ok.length === 1) CUR_DEPT = ok[0]; return CUR_DEPT === 'all' ? ok : [CUR_DEPT]; };
+function supOfDept(dp) {
+  if (ROLE === 'sup') return PROFILE.person || PROFILE.name;
+  const u = Object.values(db.users || {}).find(u => u.active !== false && (u.depts || []).includes(dp)); return u ? (u.person || u.name) : '';
+}
+/* شريط الأقسام + شريط الأحداث المتحرك */
+function renderBars() {
+  let nav = document.getElementById('deptbar'), tk = document.getElementById('ticker');
+  if (!nav) { const top = document.querySelector('header.top'); tk = document.createElement('div'); tk.id = 'ticker'; nav = document.createElement('nav'); nav.id = 'deptbar'; top.after(tk); tk.after(nav); }
+  viewDepts();
+  const [, page, id] = location.hash.split('/');
+  const cur = page === 's' ? ((db.subjects.find(x => x.id === id) || {}).dept || 'oth') : page === 'e' ? ((db.subjects.find(x => x.id === (db.exams.find(e => e.id === id) || {}).subjectId) || {}).dept || '') : CUR_DEPT;
+  const cnt = dp => db.exams.filter(e => ((db.subjects.find(x => x.id === e.subjectId) || {}).dept || 'oth') === dp).length;
+  const ds = barDepts(), pills = (ROLE !== 'sup' || ds.length > 1 ? [['all', '🏫', ROLE === 'sup' ? 'أقسامي' : 'كل الأقسام', db.exams.filter(e => db.subjects.some(x => x.id === e.subjectId && ds.includes(x.dept || 'oth'))).length, '#C9A227']] : [])
+    .concat(ds.map(dp => { const D = DEPTS.find(d => d.id === dp); return [dp, D.icon, D.name, cnt(dp), DCOL[dp]]; }));
+  nav.innerHTML = `<div class="dbar">${pills.map(([k, ic, nm, n, c]) => `<button class="dpill ${k === cur ? 'on' : ''}" data-k="${k}" style="--dc:${c}"><i>${ic}</i><span>${nm}</span>${n ? `<b>${n}</b>` : ''}</button>`).join('')}</div>`;
+  nav.querySelectorAll('.dpill').forEach(b => b.onclick = () => { CUR_DEPT = b.dataset.k; localStorage.setItem('dept', CUR_DEPT); if (location.hash.length > 2) location.hash = '#/'; else route(); scrollTo({top: 0, behavior: 'smooth'}); });
+  const on = nav.querySelector('.on'); on && on.scrollIntoView({inline: 'center', block: 'nearest'});
+  const items = tickerItems();
+  const strip = items.map(t => `<span class="tki">${t}</span>`).join('<span class="tks">◆</span>');
+  tk.innerHTML = `<div class="tkl">📢 أهم الأحداث</div><div class="tkw"><div class="tkm" style="animation-duration:${Math.max(25, items.length * 7)}s">${strip}<span class="tks">◆</span>${strip}<span class="tks">◆</span></div></div>`;
+}
+function tickerItems() {
+  const out = [], now = Date.now(), dk = d => new Date(d + 'T12:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {weekday: 'long', day: 'numeric', month: 'long'});
+  const list = (db.schedule || []).slice().sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const today = new Date().toISOString().slice(0, 10), tmr = new Date(now + 864e5).toISOString().slice(0, 10);
+  const nm = x => esc(x.name.replace(' – ', ' '));
+  const tdy = list.filter(x => x.date === today), tm = list.filter(x => x.date === tmr), nxt = list.find(x => new Date(`${x.date}T${x.time || '08:00'}`).getTime() > now);
+  if (tdy.length) out.push(`📝 اختبارات اليوم: <b>${tdy.map(nm).join('، ')}</b>، بالتوفيق لأبنائنا`);
+  if (tm.length) out.push(`⏰ غدًا: <b>${tm.map(nm).join('، ')}</b> الساعة ${esc(tm[0].time || '')}`);
+  else if (nxt && !tdy.length) { const d = Math.ceil((new Date(nxt.date + 'T00:00') - new Date(today + 'T00:00')) / 864e5); out.push(`⏳ الاختبار القادم بعد ${d} ${d > 10 ? 'يومًا' : d > 2 ? 'أيام' : 'يوم'}: <b>${nm(nxt)}</b> · ${dk(nxt.date)}`); }
+  if (list.length && !nxt) out.push('🎉 انتهت الاختبارات النهائية، بارك الله في جهود الجميع');
+  const vis = viewDepts();
+  const rows = db.exams.map(e => ({e, s: db.subjects.find(x => x.id === e.subjectId)})).filter(r => r.s && vis.includes(r.s.dept || 'oth')).map(r => ({...r, st: stats(r.e, r.e.results)}));
+  const papers = rows.reduce((a, r) => a + r.st.n, 0);
+  if (papers) out.push(`✅ تم تصحيح <b>${papers}</b> ورقة إلكترونيًا في ${(k => k > 2 && k < 11 ? k + ' اختبارات' : k + ' اختبار')(rows.filter(r => r.st.n).length)}`);
+  rows.filter(r => r.e.approved).sort((a, b) => b.e.approved.at - a.e.approved.at).slice(0, 2).forEach(r => out.push(`✔ اعتُمدت نتائج <b>${esc(r.s.name)}</b> – ${esc(r.e.name)}`));
+  const wait = rows.filter(r => r.st.n && !r.e.approved).length; if (wait && ROLE !== 'school') out.push(`🕓 ${wait} ${wait > 2 && wait < 11 ? 'اختبارات' : 'اختبار'} بانتظار الاعتماد`);
+  const best = rows.filter(r => r.st.n).sort((a, b) => b.st.pass - a.st.pass)[0];
+  if (best) out.push(`🏆 أعلى نسبة نجاح: <b>${esc(best.s.name)}</b> (${Math.round(best.st.pass * 100)}%)`);
+  const al = rows.filter(r => r.st.n && r.st.pass < .6).length; if (al && ROLE !== 'school') out.push(`⚠️ ${al} اختبار نسبة النجاح فيه أقل من 60% يحتاج متابعة`);
+  out.push('💎 قيمتنا: الإحسان، القدوة، البهجة، الإيجابية، الشغف', '🌱 شعارنا: لنتقن فن الحياة');
+  return out;
+}
 function route() {
   if (!db) return;
+  renderBars();
   charts.forEach(c => c.destroy()); charts = [];
   const [, page, id, tab] = location.hash.split('/');
   if (page === 's') return subjectPage(id);
@@ -158,10 +206,10 @@ function home() {
   <p>صوّر ورقة الطالب، والمنصة تصحح وتحلل وتستخرج النتائج في ثوانٍ</p><span class="motto">شعارنا: لنتقن فن الحياة</span></div></section>
   <section class="sched2 reveal"><div class="s2h"><span class="s2i">📅</span><div><h2>جدول الاختبارات النهائية · المواد العلمية</h2><small>الفصل الدراسي الأول – 1448هـ / 2026–2027م</small></div>${ROLE === 'owner' ? '<button class="btn sm light" id="editSched">✏️ تعديل الجدول</button>' : ''}</div>
   ${schedHTML()}</section>
-  <div id="board"></div>
-  <div class="sec-title"><h2>${ROLE === 'sup' ? 'مواد قسمي' : 'المواد الدراسية'}</h2></div>
-  ${myDepts().map(dp => { const subs = db.subjects.filter(x => (x.dept || 'oth') === dp); const D = DEPTS.find(d => d.id === dp);
-    if (!subs.length && !(EDIT && (ROLE === 'sup' || dp === 'sci'))) return '';
+  ${deptHero()}<div id="board"></div>
+  <div class="sec-title"><h2>${CUR_DEPT !== 'all' ? 'مواد ' + deptName(CUR_DEPT) : ROLE === 'sup' ? 'مواد قسمي' : 'المواد الدراسية'}</h2></div>
+  ${viewDepts().map(dp => { const subs = db.subjects.filter(x => (x.dept || 'oth') === dp); const D = DEPTS.find(d => d.id === dp);
+    if (!subs.length && !(EDIT && (ROLE === 'sup' || dp === 'sci' || CUR_DEPT === dp))) return '';
     return `<div class="dept-h">${D.icon} ${D.name}</div><div class="grid">${subs.map((s, i) => {
       const n = db.exams.filter(e => e.subjectId === s.id).length;
       return `<a class="card subj reveal" style="animation-delay:${.1 + i * .1}s" href="#/s/${s.id}"><span class="ic">${esc(s.icon)}</span><b>${esc(s.name)}</b><small>${s.stage ? esc(s.stage) + ' · ' : ''}${n} اختبار</small></a>`;
@@ -555,10 +603,18 @@ function subjectEditor(s, dept) {
 }
 
 /* لوحة القسم: كل اختبارات القسم مع نسبة النجاح والتنبيه والاعتماد */
+function deptHero() {
+  if (CUR_DEPT === 'all') return '';
+  const dp = CUR_DEPT, D = DEPTS.find(d => d.id === dp), subs = db.subjects.filter(x => (x.dept || 'oth') === dp);
+  const rows = db.exams.filter(e => subs.some(s => s.id === e.subjectId)).map(e => stats(e, e.results)).filter(s => s.n);
+  const n = rows.reduce((a, s) => a + s.n, 0), pass = n ? Math.round(rows.reduce((a, s) => a + s.pass * s.n, 0) / n * 100) : 0, who = supOfDept(dp);
+  return `<section class="dhero reveal" style="--dc:${DCOL[dp]}"><span class="dic">${D.icon}</span><div class="dtx"><h2>قسم ${D.name}</h2>${who ? `<small>👤 المشرف: ${esc(who)}</small>` : ''}</div>
+  <div class="dst"><div><b>${subs.length}</b><small>مادة</small></div><div><b>${db.exams.filter(e => subs.some(s => s.id === e.subjectId)).length}</b><small>اختبار</small></div><div><b>${n}</b><small>ورقة مصححة</small></div><div><b>${n ? pass + '%' : '—'}</b><small>نسبة النجاح</small></div></div></section>`;
+}
 function board() {
   const el = $('#board'); if (!el || !db.exams.length) return;
   const rows = db.exams.map(e => ({e, s: db.subjects.find(x => x.id === e.subjectId), st: stats(e, e.results)})).filter(x => x.s);
-  const depts = myDepts().filter(d => rows.some(r => (r.s.dept || 'oth') === d)); if (!depts.length) return;
+  const depts = viewDepts().filter(d => rows.some(r => (r.s.dept || 'oth') === d)); if (!depts.length) return;
   el.innerHTML = `<div class="sec-title"><h2>📊 ${ROLE === 'sup' ? 'لوحة قسمي' : 'لوحة الأقسام'}</h2></div><div class="boards">${depts.map(dp => { const D = DEPTS.find(d => d.id === dp), rs = rows.filter(r => (r.s.dept || 'oth') === dp);
     const alerts = rs.filter(r => r.st.n && r.st.pass < .6).length;
     return `<div class="bcard"><div class="bh"><span>${D.icon}</span><b>${D.name}</b><small>${rs.length} اختبار${alerts ? ` · <em class="pill bad">⚠️ ${alerts} تحتاج متابعة</em>` : ''}</small></div>
@@ -583,6 +639,12 @@ function reviewTab(ex, el) {
 }
 
 /* صفحة المشرفين (لصاحب المنصة فقط) */
+function sendLogin(em, u, pw) {
+  if (pw === undefined) { pw = prompt('اكتب كلمة المرور لإضافتها للرسالة (أو اتركها فارغة):', ''); if (pw === null) return; }
+  const url = location.origin + location.pathname;
+  const t = `السلام عليكم ورحمة الله${u.person ? ' ' + u.person : ''}،\nهذه بيانات دخول ${u.name} على منصة التصحيح الإلكتروني للاختبارات:\n🔗 ${url}\n📧 البريد: ${em}${pw ? `\n🔑 كلمة المرور: ${pw}` : ''}\nيظهر لك مواد قسمك فقط، مع جدول الاختبارات العام.\nأ. أحمد سليمان`;
+  open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
+}
 function usersPage() {
   if (ROLE !== 'owner') return home();
   const U = db.users || (db.users = {});
@@ -591,7 +653,7 @@ function usersPage() {
   <div class="tbl"><table><tr><th>الحساب / المشرف</th><th>البريد (اسم الدخول)</th><th>الأقسام</th><th>الحالة</th><th></th></tr>
   ${Object.entries(U).map(([em, u]) => `<tr><td><b>${esc(u.name)}</b>${u.person ? `<br><span class="mut" style="font-size:13px">${esc(u.person)}</span>` : ''}</td><td dir="ltr">${esc(em)}</td><td>${u.depts.map(deptName).join('، ')}</td>
   <td>${u.active !== false ? '<span class="pill ok">مفعّل</span>' : '<span class="pill bad">موقوف</span>'}</td>
-  <td><button class="btn sm light" data-tog="${esc(em)}">${u.active !== false ? '⏸️ إيقاف' : '▶️ تفعيل'}</button> <button class="btn sm light" data-ed="${esc(em)}">✏️</button> <button class="btn sm light" data-rm="${esc(em)}">🗑️</button></td></tr>`).join('') || '<tr><td colspan="5">لا يوجد مشرفون بعد.</td></tr>'}</table></div>
+  <td><button class="btn sm light" data-tog="${esc(em)}">${u.active !== false ? '⏸️ إيقاف' : '▶️ تفعيل'}</button> <button class="btn sm light" data-wa="${esc(em)}" title="إرسال بيانات الدخول بالواتساب">📤</button> <button class="btn sm light" data-ed="${esc(em)}">✏️</button> <button class="btn sm light" data-rm="${esc(em)}">🗑️</button></td></tr>`).join('') || '<tr><td colspan="5">لا يوجد مشرفون بعد.</td></tr>'}</table></div>
   <div class="gcard" style="margin-top:16px"><h3>➕ إضافة مشرف</h3>
   <div class="form2"><div><label>اسم الحساب (القسم)</label><input id="un" placeholder="مشرف قسم العلوم"></div><div><label>اسم المشرف</label><input id="upn" placeholder="أ. محمد فريد"></div><div><label>البريد (اسم الدخول)</label><input id="ue" dir="ltr" placeholder="sci@tarbiya-grading.app"></div>
   <div><label>كلمة المرور (6 أحرف على الأقل)</label><input id="up" dir="ltr" type="text" autocomplete="off"></div></div>
@@ -599,6 +661,7 @@ function usersPage() {
   <button class="btn gold shine" id="addU" style="margin-top:10px">💾 إنشاء الحساب</button><p class="mut" style="font-size:13px">لو الحساب موجود مسبقًا في Firebase اترك كلمة المرور فارغة، وستُحفظ الصلاحيات فقط.</p></div>`;
   app.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => { const u = U[b.dataset.tog]; u.active = u.active === false; save(); usersPage(); });
   app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { if (confirm('حذف صلاحيات هذا المشرف؟ (لن يستطيع رؤية أي بيانات)')) { delete U[b.dataset.rm]; save(); usersPage(); } });
+  app.querySelectorAll('[data-wa]').forEach(b => b.onclick = () => sendLogin(b.dataset.wa, U[b.dataset.wa]));
   app.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { const em = b.dataset.ed, u = U[em];
     $('#un').value = u.name; $('#upn').value = u.person || ''; $('#ue').value = em; app.querySelectorAll('.deptc input').forEach(c => c.checked = u.depts.includes(c.value)); $('#un').scrollIntoView({behavior: 'smooth'}); });
   $('#addU').onclick = async () => {
@@ -611,7 +674,7 @@ function usersPage() {
       catch (e) { if (e.code !== 'auth/email-already-in-use') return alert(/admin-restricted|operation-not-allowed/.test(e.code) ? 'إنشاء الحسابات الجديدة مقفل في Firebase للأمان. أنشئ الحساب من Firebase ← Authentication ← Add user، ثم احفظه هنا بدون كلمة مرور.' : 'تعذّر إنشاء الحساب: ' + e.code); }
     }
     U[em] = {...(U[em] || {}), name, person, depts, active: true, created: (U[em] && U[em].created) || Date.now()}; save(); usersPage();
-    alert(`✔ تم. بيانات دخول ${name}:\nالبريد: ${em}${pw ? `\nكلمة المرور: ${pw}` : ''}`);
+    if (confirm(`✔ تم. بيانات دخول ${name}:\nالبريد: ${em}${pw ? `\nكلمة المرور: ${pw}` : ''}\n\nإرسالها بالواتساب الآن؟`)) sendLogin(em, U[em], pw);
   };
 }
 
