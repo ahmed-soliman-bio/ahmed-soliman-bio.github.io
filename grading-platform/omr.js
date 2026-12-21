@@ -11,6 +11,21 @@
   // أقصى عدد أسئلة يتسع له نصف الورقة
   const halfCap = opts => Math.floor(182 / (9 + opts * 6.6)) * 16;
 
+  /* ترقيم الأوراق: شريط 18 مربعًا صغيرًا على الحافة اليسرى بين المربعين الأسودين
+     10 بتات لرقم الورقة + 6 بتات لرمز الاختبار + بت تحقق لكل منهما */
+  const NB = 18, CELL = 2.6;
+  const strip = G => ({x: G.MARK[0][0], y0: G === HALF ? 23 : 32, pitch: 5.4});
+  const examHash = ex => { let h = 7; for (const c of String(ex.id || '')) h = (h * 31 + c.charCodeAt(0)) % 9973; return h % 64; };
+  const par = (v, n) => { let p = 0; for (let i = 0; i < n; i++) p ^= (v >> i) & 1; return p; };
+  function snBits(sn, eh) {
+    const b = []; for (let i = 0; i < 10; i++) b.push((sn >> i) & 1); for (let i = 0; i < 6; i++) b.push((eh >> i) & 1);
+    b.push(par(sn, 10)); b.push(1 ^ par(eh, 6)); return b;
+  }
+  function stripHTML(G, sn, eh, mm) {
+    if (!sn) return '';
+    const S = strip(G); return snBits(sn, eh).map((v, i) => v ? `<i class="sb" style="left:${mm(S.x - CELL / 2)};top:${mm(S.y0 + i * S.pitch - CELL / 2)}"></i>` : '').join('');
+  }
+
   function layoutHalf(ex) {
     const q = ex.q, opts = ex.opts, maxCols = Math.floor(182 / (9 + opts * 6.6));
     const cols = Math.min(maxCols, Math.max(Math.ceil(q / 16), Math.ceil(q / 10)));
@@ -52,15 +67,17 @@
   }
 
   /* ---------- ورقة التظليل للطباعة ---------- */
-  function sheetHTML(ex, subjectName, logo) {
-    if (ex.half) return sheetHalfHTML(ex, subjectName, logo);
+  // opt = {from, count, names: [..]} للأوراق المرقّمة
+  function sheetHTML(ex, subjectName, logo, opt) {
+    if (ex.half) return sheetHalfHTML(ex, subjectName, logo, opt);
     const L = ['أ', 'ب', 'ج', 'د', 'هـ'];
-    const lo = layout(ex), mm = v => v.toFixed(2) + 'mm';
+    const lo = layout(ex), mm = v => v.toFixed(2) + 'mm', eh = examHash(ex);
     const bub = (p, cls = '') => `<i class="b ${cls}" style="left:${mm(p.x - BUB / 2)};top:${mm(p.y - BUB / 2)}"></i>`;
-    let h = '';
+    const copy = (sn, nm) => { let h = stripHTML(FULL, sn, eh, mm);
+    if (sn) h += `<div class="snb"><small>رقم الورقة</small><b>${sn}</b></div>`;
     MARK.forEach(([x, y]) => h += `<i class="mk" style="left:${mm(x - MK / 2)};top:${mm(y - MK / 2)}"></i>`);
     h += `<div class="hd"><img src="${logo}"><div><b>مدارس التربية الإسلامية – ورقة إجابة</b><span>${esc(subjectName)} · ${esc(ex.name)}</span></div></div>`;
-    h += `<div class="nm"><div>اسم الطالب الرباعي:</div><div>الشعبة:</div><div class="hint">ظلّل الدائرة بالكامل بقلم رصاص غامق · لا تكتب بجوار المربعات السوداء</div></div>`;
+    h += `<div class="nm"><div>اسم الطالب الرباعي: ${nm ? `<b class="pn">${esc(nm[0])}</b>` : ''}</div><div>الشعبة: ${nm ? `<b class="pn">${esc(nm[1] || '')}</b>` : ''}</div><div class="hint">ظلّل الدائرة بالكامل بقلم رصاص غامق · لا تكتب بجوار المربعات السوداء</div></div>`;
     h += `<div class="lbl" style="left:${mm(20)};top:${mm(34.5)};width:${mm(lo.digits * 7 + 2)}">رقم الطالب</div>`;
     lo.id.forEach((col, d) => {
       h += `<div class="box" style="left:${mm(col[0].x - 3)};top:${mm(40)}"></div>`;
@@ -73,9 +90,14 @@
       h += `<span class="qn" style="left:${mm(q.labelX - 4)};top:${mm(q.y - 2.2)}">${q.n}</span>`;
       q.opts.forEach(p => h += bub(p));
     });
+    return `<div class="pg">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by أحمد سليمان</span></div></div>`; };
+    const pages = opt && opt.count ? Array.from({length: opt.count}, (_, i) => copy(opt.from + i, opt.names && opt.names[i])).join('') : copy(0);
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة إجابة – ${esc(ex.name)}</title>
 <style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Tajawal,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pg{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always}
+.sb{position:absolute;width:${CELL}mm;height:${CELL}mm;background:#000}
+.snb{position:absolute;left:21mm;top:22mm;border:.4mm solid #0b4d1f;border-radius:2mm;padding:.5mm 2.5mm;text-align:center;line-height:1.1}.snb small{display:block;font-size:2.4mm;color:#555}.snb b{font-size:5mm;color:#0b4d1f}
+.pn{font-size:4.2mm;color:#000}
 .mk{position:absolute;width:${MK}mm;height:${MK}mm;background:#000}
 .b{position:absolute;width:${BUB}mm;height:${BUB}mm;border:.35mm solid #333;border-radius:50%}
 .dn{position:absolute;width:${BUB}mm;height:${BUB}mm;font-size:2.6mm;line-height:${BUB}mm;text-align:center;color:#999;font-style:normal}
@@ -88,17 +110,17 @@
 .lbl{position:absolute;text-align:center;font-size:3.4mm;font-weight:700;color:#0b4d1f}
 .box{position:absolute;width:6mm;height:6mm;border:.3mm solid #999}
 .ft{position:absolute;bottom:6mm;left:0;right:0;text-align:center;font-size:2.8mm;color:#777}
-</style></head><body><div class="pg">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by أحمد سليمان</span></div></div>
+</style></head><body>${pages}
 <script>onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`;
   }
-  function sheetHalfHTML(ex, subjectName, logo) {
+  function sheetHalfHTML(ex, subjectName, logo, opt) {
     const L = ['أ', 'ب', 'ج', 'د', 'هـ'], G = HALF;
-    const lo = layoutHalf(ex), mm = v => v.toFixed(2) + 'mm';
+    const lo = layoutHalf(ex), mm = v => v.toFixed(2) + 'mm', eh = examHash(ex);
     const bub = p => `<i class="b" style="left:${mm(p.x - BUB / 2)};top:${mm(p.y - BUB / 2)}"></i>`;
-    let h = '';
+    const copy = (sn, nm) => { let h = stripHTML(G, sn, eh, mm);
     G.MARK.forEach(([x, y]) => h += `<i class="mk" style="left:${mm(x - G.MK / 2)};top:${mm(y - G.MK / 2)}"></i>`);
     h += `<div class="hd"><img src="${logo}"><div><b>مدارس التربية الإسلامية – ورقة إجابة</b><span>${esc(subjectName)} · ${esc(ex.name)}</span></div></div>`;
-    h += `<div class="nm"><div class="n1">اسم الطالب الرباعي:</div><div class="n2">الشعبة:</div></div>`;
+    h += `<div class="nm"><div class="n1">اسم الطالب الرباعي: ${nm ? `<b class="pn">${esc(nm[0])}</b>` : ''}</div><div class="n2">الشعبة: ${nm ? `<b class="pn">${esc(nm[1] || '')}</b>` : ''}</div>${sn ? `<div class="snb"><small>رقم الورقة</small><b>${sn}</b></div>` : ''}</div>`;
     h += `<div class="hint">ظلّل الدائرة بالكامل بقلم رصاص غامق · لا تكتب بجوار المربعات السوداء</div>`;
     const heads = new Set();
     lo.qs.forEach(q => {
@@ -107,14 +129,21 @@
       h += `<span class="qn" style="left:${mm(q.labelX - 4)};top:${mm(q.y - 2.2)}">${q.n}</span>`;
       q.opts.forEach(p => h += bub(p));
     });
-    const one = `<div class="half">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by أحمد سليمان</span></div></div>`;
+    return `<div class="half">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by أحمد سليمان</span></div></div>`; };
+    const N = opt && opt.count ? opt.count : 0, cp = i => N ? copy(opt.from + i, opt.names && opt.names[i]) : copy(0);
     // الشكل الثالث: الإجابات في النصف العلوي، والنصف السفلي لمعلومات الطالب ورسالة تشجيعية
     const info = `<div class="half info"><div class="ib"><b>بيانات الطالب</b><div class="ln2"><span>الشعبة: </span><span>التاريخ: </span></div>
 <div class="ln2"><span>الدرجة: ........ من ${ex.q * (ex.mark || 1)}</span><span>توقيع المعلم: </span></div><div class="ln">ملاحظات المعلم: </div></div>
 <div class="msg">«اللهم لا سهل إلا ما جعلته سهلًا، وأنت تجعل الحزن إذا شئت سهلًا»<br><small>ثق بنفسك، اقرأ السؤال بهدوء، وابدأ بما تعرفه.. بالتوفيق يا بطل 🌟</small></div></div>`;
+    let pages = '';
+    if (ex.sheet === 'top') for (let i = 0; i < Math.max(1, N); i++) pages += `<div class="pg">${cp(i)}${info}</div>`;
+    else for (let i = 0; i < Math.max(1, N); i += 2) pages += `<div class="pg">${cp(i)}${N && i + 1 >= N ? '<div class="half"></div>' : cp(N ? i + 1 : 0)}<div class="cut">✂ قص هنا</div></div>`;
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة إجابة – ${esc(ex.name)}</title>
 <style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Tajawal,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.pg{position:relative;width:210mm;height:297mm;overflow:hidden}
+.pg{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always}
+.sb{position:absolute;width:${CELL}mm;height:${CELL}mm;background:#000}
+.snb{flex:none;border-inline-start:.3mm solid #0b4d1f;padding-inline-start:3mm;text-align:center;line-height:1.05}.snb small{display:block;font-size:2.3mm;color:#555}.snb b{font-size:4.6mm;color:#0b4d1f}
+.pn{font-size:4mm;color:#000}
 .half{position:relative;width:210mm;height:148.5mm;overflow:hidden}
 .half+.half{border-top:.3mm dashed #999}
 .cut{position:absolute;left:0;right:0;top:146.5mm;text-align:center;font-size:2.6mm;color:#999}
@@ -131,7 +160,7 @@
 .info{padding:10mm 16mm 0}.ib{border:.4mm solid #0b4d1f;border-radius:3mm;padding:3mm 5mm;font-size:3.8mm}.ib b{color:#0b4d1f;font-size:4.2mm}
 .ln,.ln2{border-bottom:.3mm dashed #999;height:10mm;line-height:13mm}.ln2{display:flex;gap:6mm}.ln2 span{flex:1}
 .msg{margin-top:7mm;text-align:center;font-size:4.6mm;color:#0b4d1f;font-weight:700;line-height:1.7}.msg small{font-size:3.6mm;color:#444;font-weight:400}
-</style></head><body><div class="pg">${ex.sheet === 'top' ? one + info : one + one + '<div class="cut">✂ قص هنا</div>'}</div>
+</style></head><body>${pages}
 <script>onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`;
   }
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -249,7 +278,9 @@
     // عدد الدوائر المظللة في الإطار: لو صُوّرت ورقة فيها نسختان غير مقصوصتين نختار النسخة المظللة
     const filled = m => { let c = 0; lo0.qs.forEach(q => q.opts.forEach(p => { const [x, y] = m(p.x, p.y), xi = Math.round(x), yi = Math.round(y);
       if (xi > 0 && yi > 0 && xi < w && yi < h && b[yi * w + xi]) c++; })); return c; };
-    const cands = quads.map(q => { const mp = homography(MARK, q.map(m => [m.x, m.y])); return {q, mp, f: quads.length > 1 ? ringFit(mp) : 1, d: quads.length > 1 ? filled(mp) : 0}; });
+    // نجرب كل إطار بالاتجاهين (الورقة المقلوبة 180° تُقرأ صحيحة)
+    const all = quads.flatMap(q => [q, [q[3], q[2], q[1], q[0]]]);
+    const cands = all.map(q => { const mp = homography(MARK, q.map(m => [m.x, m.y])); return {q, mp, f: ringFit(mp), d: filled(mp)}; });
     const bestF = Math.max(...cands.map(c => c.f)), win = cands.filter(c => c.f >= bestF - 0.05).sort((a, c) => c.d - a.d)[0];
     const mk = win.q, map = win.mp;
     const pxPerMm = Math.hypot(mk[1].x - mk[0].x, mk[1].y - mk[0].y) / (MARK[1][0] - MARK[0][0]);
@@ -277,7 +308,19 @@
     const qRes = lo.qs.map(q => pick(q.opts.map(dark)));
     const ans = qRes.map(r => r.unsure ? -2 : r.v);
     const pts = lo.qs.map(q => q.opts.map(p => map(p.x, p.y)));
-    return {id, idOk, ans, unsure: qRes.map(r => r.unsure), markers: mk, pts, rad};
+    // شريط رقم الورقة
+    const S = strip(G), cr = Math.max(1.2, CELL * 0.3 * pxPerMm);
+    const cell = i => { const [cx, cy] = map(S.x, S.y0 + i * S.pitch); let n = 0, d = 0;
+      for (let y = Math.floor(cy - cr); y <= cy + cr; y++) for (let x = Math.floor(cx - cr); x <= cx + cr; x++) { if (x < 0 || y < 0 || x >= w || y >= h) continue; n++; d += b[y * w + x]; }
+      return n ? d / n : 0; };
+    const bits = Array.from({length: NB}, (_, i) => cell(i) > 0.5 ? 1 : 0);
+    let sn = 0, snHash = -1, snOk = false;
+    if (bits.some(v => v)) {
+      for (let i = 0; i < 10; i++) sn |= bits[i] << i; snHash = 0; for (let i = 0; i < 6; i++) snHash |= bits[10 + i] << i;
+      snOk = sn > 0 && bits[16] === par(sn, 10) && bits[17] === (1 ^ par(snHash, 6));
+      if (!snOk) sn = 0;
+    }
+    return {id, idOk, ans, unsure: qRes.map(r => r.unsure), markers: mk, pts, rad, sn, snHash, snOk, snSeen: bits.some(v => v)};
   }
 
   // قراءة من صورة (في المتصفح)
@@ -294,5 +337,5 @@
     return res;
   }
 
-  G.OMR = {layout, sheetHTML, readGray, readImage, MARK, HALF, halfCap};
+  G.OMR = {layout, sheetHTML, readGray, readImage, MARK, HALF, halfCap, examHash};
 })(typeof window !== 'undefined' ? window : globalThis);

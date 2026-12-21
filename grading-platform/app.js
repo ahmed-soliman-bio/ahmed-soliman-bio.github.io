@@ -342,16 +342,30 @@ function findStudent(ex, id) {
   if (!/^\d+$/.test(id)) return null;
   return rosterOf(ex).find(r => String(r.num).trim() === id || Number(r.num) === Number(id)) || null;
 }
-function printSheet(ex, isKey) {
+function printSheet(ex, isKey, opt) {
   if (!ex.idDigits && !ex.half) { ex.idDigits = idDigitsFor(ex); save(); }
   const s = db.subjects.find(x => x.id === ex.subjectId) || {name: ''};
   const w = window.open('', '_blank'); if (!w) return alert('اسمح للمتصفح بفتح النوافذ المنبثقة لطباعة الورقة.');
-  w.document.write(OMR.sheetHTML(ex, (isKey ? 'نموذج الإجابة · ' : '') + s.name, new URL('logo.png', location.href).href)); w.document.close();
+  w.document.write(OMR.sheetHTML(ex, (isKey ? 'نموذج الإجابة · ' : '') + s.name, new URL('logo.png', location.href).href, opt)); w.document.close();
 }
+/* ترقيم الأوراق: الأرقام المطبوعة، ومن صُحّحت ورقته، والناقص */
+function snInfo(ex) {
+  const P = ex.printed; if (!P) return null;
+  const got = new Set(ex.results.filter(r => r.sn).map(r => r.sn)), miss = [];
+  for (let n = P.from; n < P.from + P.count; n++) if (!got.has(n)) miss.push(n);
+  return {P, got: P.count - miss.length, miss};
+}
+function snNote(ex) {
+  const I = snInfo(ex); if (!I) return '';
+  const list = I.miss.slice(0, 40).map(n => (ex.snMap && ex.snMap[n] ? `${n} (${esc(ex.snMap[n].name)})` : n)).join('، ');
+  return `<div class="note ${I.miss.length ? 'warn' : ''}" style="margin-top:10px">📋 الأوراق المرقّمة ${I.P.from}–${I.P.from + I.P.count - 1}: صُحّحت ${I.got} من ${I.P.count}${I.miss.length ? `<br>⏳ لم تُصحّح بعد: ${list}${I.miss.length > 40 ? '…' : ''}` : ' ✔ اكتملت كل الأوراق'}</div>`;
+}
+function snStudent(ex, sn) { const m = sn && ex.snMap && ex.snMap[sn]; return m ? {num: m.num, name: m.name, section: m.section} : null; }
 function bubblesHTML(ex, ans) {
   return `<div class="bubbles">${ans.map((a, i) => a === -2 ? `<div class="bub f">${i + 1}: مراجعة</div>` : `<div class="bub ${a === ex.key[i] ? 'c' : 'w'}">${i + 1}: ${a >= 0 ? L[a] : '—'}</div>`).join('')}</div>`;
 }
 function upsert(ex, rec) {
+  if (rec.sn) { (ex.snMap ||= {})[rec.sn] = {num: rec.num, name: rec.name, section: rec.section}; }
   const i = ex.results.findIndex(r => r.num === rec.num);
   if (i >= 0) ex.results[i] = rec; else ex.results.push(rec);
   save();
@@ -414,8 +428,10 @@ async function filesToPages(files, onProg) {
 
 /* قراءة صورة ورقة بالتظليل الفعلي */
 async function scanSheet(ex, src) {
-  try { return await OMR.readImage(src, {...ex, idDigits: idDigitsFor(ex)}); }
+  let r; try { r = await OMR.readImage(src, {...ex, idDigits: idDigitsFor(ex)}); }
   catch (e) { return {error: 'تعذّر فتح الصورة. جرّب صورة أخرى.'}; }
+  if (!r.error && r.sn && r.snHash !== OMR.examHash(ex)) return {error: `هذه الورقة (رقم ${r.sn}) مطبوعة لاختبار آخر، وليست لهذا الاختبار. تأكد أنك فتحت الاختبار الصحيح.`, wrong: true};
+  return r;
 }
 // رسم النتيجة فوق صورة الورقة: أخضر صحيح، أحمر خطأ (والصحيح بإطار أخضر)، برتقالي للمراجعة
 function overlay(ex, res, ans) {
@@ -445,6 +461,9 @@ function gradeTab(ex, el) {
     <div class="gcard" id="g1"><div class="gico float">🖨️</div><h3>ورقة التظليل</h3>
       <p class="mut">${ex.q} سؤالًا × ${ex.opts} بدائل · ${sheetTxt}</p>
       ${ex.results.length ? '' : `<select id="fmt"><option value="half"${ex.half && ex.sheet !== 'top' ? ' selected' : ''}>✂️ نصف ورقة A4 · نسختان تُقصّان</option><option value="top"${ex.sheet === 'top' ? ' selected' : ''}>📄 A4 · الإجابات فوق وبيانات الطالب تحت</option><option value="full"${ex.half ? '' : ' selected'}>🧾 A4 كاملة بالأعمدة ورقم الطالب</option></select>`}
+      <label class="snopt"><input type="checkbox" id="numb" ${ex.printed ? 'checked' : ''}> 🔢 ترقيم الأوراق <small>(تكشف المكرر والناقص وورقة الاختبار الخطأ)</small></label>
+      <div id="numbx" class="snbox" ${ex.printed ? '' : 'hidden'}><div class="row" style="gap:8px"><label>من رقم <input id="nfrom" type="number" min="1" max="1000" value="${ex.printed ? ex.printed.from : 1}"></label><label>عدد الأوراق <input id="ncnt" type="number" min="1" max="500" value="${ex.printed ? ex.printed.count : rosterOf(ex).length || 30}"></label></div>
+      ${rosterOf(ex).length ? `<label class="snopt"><input type="checkbox" id="nnames"> اطبع اسم كل طالب على ورقته بترتيب الكشف (${rosterOf(ex).length} طالب)</label>` : ''}</div>
       <div class="row"><button class="btn gold shine" id="prt">🖨️ طباعة الورقة</button><button class="btn light" id="prtK">ورقة للنموذج</button></div></div>
     <div class="gcard" id="g2"><div class="gico float d2">🔑</div><h3>نموذج الإجابة ${keyDone ? '<span class="pill ok">جاهز ✔</span>' : '<span class="pill warn">لم يُدخل بعد</span>'}</h3>
       <div class="keyview">${ex.key.map((a, i) => `<span><small>${i + 1}</small>${L[a]}</span>`).join('')}</div>
@@ -456,11 +475,23 @@ function gradeTab(ex, el) {
       <div class="gico bounce">📥</div><b>اسحب الأوراق هنا أو اضغط للاختيار</b><small>صور أو ملف PDF فيه كل الأوراق (كل صفحة = ورقة طالب)</small><div class="chips" id="chips"></div></label>
     <div class="row gact"><button class="btn gold big shine" id="go" disabled>✔ صحّح الآن</button><button class="btn light" id="cam">📷 صوّر ورقة بالكاميرا</button></div>
     <div class="gprog" id="gprog" hidden><i></i><span></span></div>
-    <p class="mut" style="font-size:13px">السؤال المظلل بأكثر من خيار أو غير الواضح يُعلَّم «مراجعة» ولا يُخمَّن، وتختار أنت الإجابة بنظرة على الصورة.</p></div>
+    <p class="mut" style="font-size:13px">السؤال المظلل بأكثر من خيار أو غير الواضح يُعلَّم «مراجعة» ولا يُخمَّن، وتختار أنت الإجابة بنظرة على الصورة. الورقة المقلوبة تُقرأ صحيحة تلقائيًا.</p><div id="snn">${snNote(ex)}</div></div>
   <div id="gout"></div>`;
   el.querySelectorAll('.gs[href^="#g"]').forEach(a => a.onclick = e => { e.preventDefault(); el.querySelector(a.getAttribute('href')).scrollIntoView({behavior: 'smooth', block: 'center'}); });
   const out = el.querySelector('#gout');
-  $('#prt').onclick = () => printSheet(ex);
+  $('#numb').onchange = () => { $('#numbx').hidden = !$('#numb').checked; };
+  const nn = $('#nnames'); if (nn) nn.onchange = () => { if (nn.checked) { $('#nfrom').value = 1; $('#ncnt').value = rosterOf(ex).length; } };
+  $('#prt').onclick = () => {
+    if (!$('#numb').checked) return printSheet(ex);
+    const from = Math.max(1, +$('#nfrom').value || 1), count = Math.min(500, Math.max(1, +$('#ncnt').value || 1));
+    if (from + count - 1 > 1023) return alert('أكبر رقم ممكن 1023.');
+    let names;
+    if (nn && nn.checked) { const R = rosterOf(ex); names = R.slice(0, count).map(r => [r.name, r.section]);
+      ex.snMap = ex.snMap || {}; R.slice(0, count).forEach((r, i) => ex.snMap[from + i] = {num: r.num, name: r.name, section: r.section}); }
+    ex.printed = {from, count}; save();
+    printSheet(ex, false, {from, count, names});
+    const g3 = el.querySelector('#snn'); if (g3) g3.innerHTML = snNote(ex);
+  };
   const fmt = $('#fmt');
   if (fmt) fmt.onchange = () => {
     if (fmt.value !== 'full' && ex.q > OMR.halfCap(ex.opts)) { alert(`هذا الشكل يتسع حتى ${OMR.halfCap(ex.opts)} سؤالًا.`); fmt.value = 'full'; return; }
@@ -489,11 +520,12 @@ function gradeTab(ex, el) {
   // بطاقة مراجعة ورقة واحدة
   const review = (src, res, next, lbl) => {
     const ans = res.ans.slice();
-    let st = res.idOk && res.id ? findStudent(ex, res.id) : null;
+    let st = (res.idOk && res.id ? findStudent(ex, res.id) : null) || snStudent(ex, res.sn);
+    const dupSn = res.sn && ex.results.find(r => r.sn === res.sn);
     const draw = () => {
       const rec = {ans}, sc = score(ex, rec), flagged = ans.map((a, i) => a === -2 ? i : -1).filter(i => i >= 0);
       const roster = rosterOf(ex), done = new Set(ex.results.map(r => String(r.num)));
-      out.innerHTML = `<div class="card rcard">${lbl ? `<div class="rhead">📝 ${lbl}</div>` : ''}<div class="scan"><img src="${overlay(ex, res, ans)}"><div class="badge">${sc.mcq} / ${ex.q * ex.mark}</div></div>
+      out.innerHTML = `<div class="card rcard">${lbl ? `<div class="rhead">📝 ${lbl}</div>` : ''}${res.sn ? `<div class="pill" style="margin-bottom:6px">🔢 ورقة رقم ${res.sn}</div>` : res.snSeen ? '<div class="note warn">رقم الورقة غير واضح في الصورة.</div>' : ''}${dupSn ? `<div class="note bad">⚠️ الورقة رقم ${res.sn} صُحّحت قبل كده باسم <b>${esc(dupSn.name)}</b>. يبدو أنها مصوّرة مرتين.</div>` : ''}<div class="scan"><img src="${overlay(ex, res, ans)}"><div class="badge">${sc.mcq} / ${ex.q * ex.mark}</div></div>
       ${st ? `<h3>${esc(st.name)} <small>(${esc(st.num)} · ${esc(st.section)})</small></h3>`
         : `<div class="note warn">${ex.half ? 'اقرأ اسم الطالب من أعلى الورقة في الصورة، ثم اختره من الكشف أو اكتبه:' : `${res.idOk ? `الرقم المظلل <b>${esc(res.id)}</b> غير موجود في كشف الشعب.` : `رقم الطالب غير واضح (${esc(res.id)}).`} اختر الطالب:`}</div>
         ${roster.length ? `<select id="who"><option value="">— اختر الطالب من الكشف —</option>${roster.map(r => `<option value="${esc(r.num)}">${done.has(String(r.num)) ? '✔ ' : ''}${esc(r.name)} · ${esc(r.section)}</option>`).join('')}</select>` : ''}
@@ -514,8 +546,10 @@ function gradeTab(ex, el) {
         }
         if (!st) return alert('اختر الطالب أو اكتب اسمه أولًا.');
         if (ans.includes(-2) && !confirm('ما زالت هناك أسئلة للمراجعة، وستُحسب خطأ حتى تعدّلها. حفظ؟')) return;
+        if (dupSn && String(dupSn.num) !== String(st.num) && !confirm(`هذه الورقة رقم ${res.sn} محفوظة باسم ${dupSn.name}. حفظها أيضًا باسم ${st.name}؟`)) return;
         if (ex.results.some(r => String(r.num) === String(st.num)) && !confirm(`${st.name} له نتيجة محفوظة. استبدالها؟`)) return;
-        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: ans.slice(), essay: Math.min(+$('#ess').value || 0, ex.essayMax)});
+        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: ans.slice(), essay: Math.min(+$('#ess').value || 0, ex.essayMax), ...(res.sn ? {sn: res.sn} : {})});
+        const sn1 = el.querySelector('#snn'); if (sn1) sn1.innerHTML = snNote(ex);
         if (next) return next();
         const saved = ex.results.find(x => String(x.num) === String(st.num));
         out.innerHTML = `<div class="note">✔ تم حفظ درجة ${esc(st.name)}. <button class="btn sm gold" id="pr1">🖨️ طباعة ورقته المصححة</button> <button class="btn sm light" id="nx1">📷 الورقة التالية</button></div>`;
@@ -554,23 +588,25 @@ function gradeTab(ex, el) {
     for (let i = 0; i < files.length; i++) {
       setProg(`جاري تصحيح الورقة ${i + 1} من ${files.length}…`, (i + 1) / files.length);
       const src = files[i].src, res = await scanSheet(ex, src);
-      const st = !res.error && res.idOk && res.id ? findStudent(ex, res.id) : null;
+      const st = res.error ? null : (res.idOk && res.id ? findStudent(ex, res.id) : null) || snStudent(ex, res.sn);
+      const dupSn = !res.error && res.sn && ex.results.find(r => r.sn === res.sn);
       const dup = st && ex.results.some(r => String(r.num) === String(st.num));
+      if (dupSn) { rows.push({f: files[i].name, st: dupSn, sn: res.sn, why: 'ورقة مكررة', ok: false}); continue; }
       if (!res.error && st && !dup && !res.ans.includes(-2)) {
-        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: res.ans, essay: 0});
-        rows.push({f: files[i].name, st, sc: score(ex, {ans: res.ans}), ok: true});
+        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: res.ans, essay: 0, ...(res.sn ? {sn: res.sn} : {})});
+        rows.push({f: files[i].name, st, sn: res.sn, sc: score(ex, {ans: res.ans}), ok: true});
       } else {
-        const why = res.error ? 'لم تُقرأ' : !st ? (ex.half ? 'اختيار الاسم' : 'رقم الطالب') : dup ? 'محفوظ سابقًا' : 'أسئلة للمراجعة';
-        rows.push({f: files[i].name, st, why, ok: false});
+        const why = res.wrong ? 'اختبار آخر' : res.error ? 'لم تُقرأ' : !st ? (ex.half ? 'اختيار الاسم' : 'رقم الطالب') : dup ? 'محفوظ سابقًا' : 'أسئلة للمراجعة';
+        rows.push({f: files[i].name, st, sn: res.sn, why, ok: false});
         if (!res.error) queue.push({src, res});
       }
     }
-    const summary = `<div class="card"><h3>تم تصحيح ${rows.filter(r => r.ok).length} من ${files.length} ورقة تلقائيًا</h3><div class="tbl"><table><tr><th>#</th><th>الملف</th><th>الطالب</th><th>الاختيار من متعدد</th><th>الحالة</th></tr>
-    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td><small>${esc(r.f)}</small></td><td>${r.st ? esc(r.st.name) : '—'}</td><td>${r.ok ? `${r.sc.mcq} / ${ex.q * ex.mark}` : '—'}</td><td>${r.ok ? '<span class="pill ok">حُفظت</span>' : `<span class="pill warn">${r.why}</span>`}</td></tr>`).join('')}</table></div>
-    ${queue.length ? `<button class="btn gold" id="rv">مراجعة ${queue.length} ورقة الآن</button>` : ''} <a href="#/e/${ex.id}/results">عرض كل النتائج ←</a><p class="mut" style="font-size:13px">درجات المقالي تُدخل من تبويب النتائج.</p></div>`;
+    const summary = `<div class="card"><h3>تم تصحيح ${rows.filter(r => r.ok).length} من ${files.length} ورقة تلقائيًا</h3><div class="tbl"><table><tr><th>#</th><th>الملف</th><th>رقم الورقة</th><th>الطالب</th><th>الاختيار من متعدد</th><th>الحالة</th></tr>
+    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td><small>${esc(r.f)}</small></td><td>${r.sn || '—'}</td><td>${r.st ? esc(r.st.name) : '—'}</td><td>${r.ok ? `${r.sc.mcq} / ${ex.q * ex.mark}` : '—'}</td><td>${r.ok ? '<span class="pill ok">حُفظت</span>' : `<span class="pill warn">${r.why}</span>`}</td></tr>`).join('')}</table></div>
+    ${queue.length ? `<button class="btn gold" id="rv">مراجعة ${queue.length} ورقة الآن</button>` : ''} <a href="#/e/${ex.id}/results">عرض كل النتائج ←</a><p class="mut" style="font-size:13px">درجات المقالي تُدخل من تبويب النتائج.</p>${snNote(ex)}</div>`;
     prog.hidden = true;
     const total = queue.length;
-    const nextQ = () => { const it = queue.shift(); if (!it) { out.innerHTML = `<div class="gcard big" style="text-align:center"><div style="font-size:46px">🎉</div><h3 style="justify-content:center">انتهى التصحيح: حُفظت ${ex.results.length - before} ورقة من ${files.length}</h3><a class="btn gold big shine" href="#/e/${ex.id}/results">📊 عرض النتائج</a></div>`; return; } review(it.src, it.res, nextQ, `ورقة ${total - queue.length} من ${total} للمراجعة`); };
+    const nextQ = () => { const it = queue.shift(); if (!it) { out.innerHTML = `<div class="gcard big" style="text-align:center"><div style="font-size:46px">🎉</div><h3 style="justify-content:center">انتهى التصحيح: حُفظت ${ex.results.length - before} ورقة من ${files.length}</h3>${rows.some(r => r.why === 'ورقة مكررة' || r.why === 'اختبار آخر') ? `<p class="note warn">تم تجاهل ${rows.filter(r => r.why === 'ورقة مكررة').length} ورقة مكررة و${rows.filter(r => r.why === 'اختبار آخر').length} ورقة لاختبار آخر.</p>` : ''}${snNote(ex)}<a class="btn gold big shine" href="#/e/${ex.id}/results">📊 عرض النتائج</a></div>`; return; } review(it.src, it.res, nextQ, `ورقة ${total - queue.length} من ${total} للمراجعة`); };
     if (queue.length) nextQ(); else out.innerHTML = summary;
   };
 }

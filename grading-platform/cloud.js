@@ -30,8 +30,18 @@ function setSync(state) {
   el.className = 'sync ' + state;
   el.textContent = {ok: '☁️ محفوظ', saving: '⏳ جارٍ الحفظ…', off: '📴 بدون إنترنت، سيُحفظ عند الاتصال', err: '⚠️ تعذّر الحفظ'}[state];
 }
-window.addEventListener('offline', () => setSync('off'));
-window.addEventListener('online', () => setSync('ok'));
+// العمل بدون إنترنت: عدد التعديلات المحفوظة على الجهاز ولم تُرفع بعد
+let pendingN = 0, hadPending = false;
+function offBar() {
+  let el = document.getElementById('offbar');
+  if (!el) { el = document.createElement('div'); el.id = 'offbar'; document.body.appendChild(el); }
+  if (!navigator.onLine) { el.className = 'off show'; el.innerHTML = `📴 تعمل الآن بدون إنترنت · التصحيح يعمل عادي${pendingN ? ` · <b>${pendingN}</b> تعديل محفوظ على الجهاز سيُرفع تلقائيًا عند عودة الاتصال` : ''}`; return; }
+  if (pendingN) { el.className = 'up show'; el.innerHTML = `⏳ جارٍ رفع <b>${pendingN}</b> تعديل…`; return; }
+  if (hadPending) { hadPending = false; el.className = 'ok show'; el.innerHTML = '✅ تم رفع كل التعديلات إلى السحابة'; setTimeout(() => el.classList.remove('show'), 4000); return; }
+  el.classList.remove('show');
+}
+window.addEventListener('offline', () => { setSync('off'); offBar(); });
+window.addEventListener('online', () => { setSync(pendingN ? 'saving' : 'ok'); offBar(); });
 
 // الأدوار: owner (صاحب المنصة) · sup (مشرف قسم: مواد قسمه فقط) · school (الإدارة: اطلاع)
 let ROLE = '', PROFILE = null, loginMsg = '';
@@ -59,7 +69,8 @@ function save() {
   for (const path of Object.keys(synced)) if (!now[path] && mine(path)) { batch.delete(fs.doc(path)); delete synced[path]; n++; }
   if (!n) return;
   setSync(navigator.onLine ? 'saving' : 'off');
-  batch.commit().then(() => setSync('ok')).catch(e => { console.error(e); setSync('err'); alert('تعذّر الحفظ: ' + (e.code === 'permission-denied' ? 'ليست لديك صلاحية على هذه البيانات.' : e.message)); });
+  pendingN += n; hadPending = true; offBar();
+  batch.commit().then(() => { pendingN = Math.max(0, pendingN - n); setSync(pendingN ? 'saving' : 'ok'); offBar(); }).catch(e => { pendingN = Math.max(0, pendingN - n); offBar(); throw e; }).catch(e => { console.error(e); setSync('err'); alert('تعذّر الحفظ: ' + (e.code === 'permission-denied' ? 'ليست لديك صلاحية على هذه البيانات.' : e.message)); });
 }
 
 async function loadCloud() {
@@ -114,7 +125,13 @@ auth.onAuthStateChanged(async user => {
   document.body.classList.toggle('sup', ROLE === 'sup');
   const who = ROLE === 'owner' ? '👤 المعلم (مدير المنصة)' : ROLE === 'sup' ? `🧑‍🏫 ${esc(PROFILE.name || 'مشرف')}${PROFILE.person ? ' (' + esc(PROFILE.person) + ')' : ''} · ${PROFILE.depts.map(deptName).join('، ')}` : '🏫 الإدارة (اطلاع)';
   bar.innerHTML = `<span id="sync" class="sync ok">☁️ محفوظ</span><span class="who">${who}</span><button class="btn sm light" id="logout">خروج</button>`;
-  $("#logout").onclick = () => { if (confirm("تسجيل الخروج من المنصة؟")) auth.signOut(); };
+  $("#logout").onclick = () => {
+    if ((pendingN || !navigator.onLine) && !confirm(`⚠️ ${pendingN ? `فيه ${pendingN} تعديل لم يُرفع للسحابة بعد` : 'أنت بدون إنترنت'}. لو خرجت الآن قد تضيع التعديلات غير المرفوعة.\nالأفضل تنتظر عودة الإنترنت. هل تريد الخروج رغم ذلك؟`)) return;
+    if (confirm("تسجيل الخروج من المنصة؟")) auth.signOut();
+  };
+  offBar();
+  // تعديلات من جلسة سابقة (أُغلق المتصفح بدون إنترنت): تُرفع تلقائيًا
+  if (!navigator.onLine) fs.waitForPendingWrites().then(() => { hadPending = true; offBar(); }).catch(() => {});
   app.innerHTML = '<p class="mut" style="text-align:center;padding:40px">⏳ جارٍ تحميل البيانات…</p>';
   try {
     db = await loadCloud();
