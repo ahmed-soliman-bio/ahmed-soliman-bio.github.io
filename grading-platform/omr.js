@@ -90,7 +90,7 @@
       h += `<span class="qn" style="left:${mm(q.labelX - 4)};top:${mm(q.y - 2.2)}">${q.n}</span>`;
       q.opts.forEach(p => h += bub(p));
     });
-    return `<div class="pg">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by أحمد سليمان</span></div></div>`; };
+    return `<div class="pg">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by Ahmed Soliman</span></div></div>`; };
     const pages = opt && opt.count ? Array.from({length: opt.count}, (_, i) => copy(opt.from + i, opt.names && opt.names[i])).join('') : copy(0);
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة إجابة – ${esc(ex.name)}</title>
 <style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Tajawal,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -129,7 +129,7 @@
       h += `<span class="qn" style="left:${mm(q.labelX - 4)};top:${mm(q.y - 2.2)}">${q.n}</span>`;
       q.opts.forEach(p => h += bub(p));
     });
-    return `<div class="half">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by أحمد سليمان</span></div></div>`; };
+    return `<div class="half">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by Ahmed Soliman</span></div></div>`; };
     const N = opt && opt.count ? opt.count : 0, cp = i => N ? copy(opt.from + i, opt.names && opt.names[i]) : copy(0);
     // الشكل الثالث: الإجابات في النصف العلوي، والنصف السفلي لمعلومات الطالب ورسالة تشجيعية
     const info = `<div class="half info"><div class="ib"><b>بيانات الطالب</b><div class="ln2"><span>الشعبة: </span><span>التاريخ: </span></div>
