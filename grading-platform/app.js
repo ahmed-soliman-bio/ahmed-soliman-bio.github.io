@@ -64,11 +64,38 @@ const guessDept = name => (DEPTS.find(d => d.kw.some(k => String(name).toLowerCa
 const myEmail = () => ((typeof auth !== "undefined" && auth.currentUser) || {}).email || "";
 const myDepts = () => ROLE === 'sup' ? PROFILE.depts : DEPTS.map(d => d.id);
 
+/* ---------- الاختبار الشامل (أقسام) ---------- */
+const PT = {mcq: ['📝', 'اختيار من متعدد', 4], tf: ['✔✗', 'صح وخطأ', 2], match: ['🔗', 'توصيل', 4], label: ['🏷️', 'تعيين أجزاء الرسم', 4], order: ['🔢', 'ترتيب', 4], essay: ['✍️', 'مقالي (درجة يظللها المعلم)', 0]};
+const r1x = v => Math.round(v * 100) / 100;
+const objMax = ex => ex.qm ? r1x(ex.qm.reduce((a, b) => a + b, 0)) : ex.q * ex.mark;
+const essMax = ex => (ex.ess || []).reduce((t, e) => t + e.max, 0);
+const optsOf = (ex, i) => ex.qo ? ex.qo[i] || ex.opts : ex.opts;
+const labOf = (ex, i, o) => optsOf(ex, i) === 2 && ex.qo ? ['ص', 'خ'][o] : L[o];
+const essVals = max => max <= 5 ? Array.from({length: max * 2 + 1}, (_, i) => i / 2) : Array.from({length: Math.min(10, max) + 1}, (_, i) => i);
+// يحوّل أقسام الاختبار إلى أسئلة: لكل سؤال عدد بدائله ودرجته، والمقالي صفوف درجات يظللها المعلم
+function applyParts(ex, parts) {
+  ex.parts = parts; ex.qo = []; ex.qm = []; ex.ess = []; let from = 1, ek = 1;
+  parts.forEach(p => {
+    if (p.t === 'essay') { p.from = ek; for (let i = 0; i < p.n; i++) ex.ess.push({part: p.title, max: p.max, vals: essVals(p.max)}); ek += p.n; return; }
+    p.from = from; for (let i = 0; i < p.n; i++) { ex.qo.push(PT[p.t][2]); ex.qm.push(p.mark); } from += p.n;
+  });
+  ex.q = ex.qo.length; ex.opts = 4; ex.mark = ex.qm[0] || 1; ex.half = false; delete ex.sheet;
+  ex.legend = parts.map(p => p.t === 'essay' ? `${p.title}: م${p.from}${p.n > 1 ? '–م' + (p.from + p.n - 1) : ''} (يظلل المعلم الدرجة)` : `${p.title}: ${p.from}–${p.from + p.n - 1}${p.t === 'tf' ? ' (ص = صح، خ = خطأ)' : ''}`).join(' · ');
+  if (!ex.ess.length) delete ex.ess;
+}
+// درجات الطالب في كل قسم
+function partScores(ex, r) {
+  return (ex.parts || []).map(p => { if (p.t === 'essay') { const v = (r.es || []).slice(p.from - 1, p.from - 1 + p.n); return {p, got: v.reduce((t, x) => t + (+x || 0), 0), max: p.n * p.max, open: v.some(x => x == null)}; }
+    let got = 0; for (let i = p.from - 1; i < p.from - 1 + p.n; i++) if (r.ans[i] === ex.key[i]) got += ex.qm[i]; return {p, got: r1x(got), max: r1x(p.n * p.mark)}; });
+}
+const partOfQ = (ex, i) => (ex.parts || []).find(p => p.t !== 'essay' && i + 1 >= p.from && i + 1 < p.from + p.n);
+
 /* ---------- الحساب ---------- */
 function score(ex, r) {
   let c = 0, flags = 0;
   r.ans.forEach((a, i) => { if (a === ex.key[i]) c++; if (a === -2) flags++; });
-  const mcq = c * ex.mark, essay = Number(r.essay) || 0, max = ex.q * ex.mark + (Number(ex.essayMax) || 0);
+  const P = ex.qm, mcq = P ? r.ans.reduce((t, a, i) => t + (a === ex.key[i] ? P[i] || 0 : 0), 0) : c * ex.mark;
+  const essay = (Number(r.essay) || 0) + (r.es || []).reduce((t, v) => t + (+v || 0), 0), max = objMax(ex) + essMax(ex) + (Number(ex.essayMax) || 0);
   const total = mcq + essay;
   return {correct: c, flags, mcq, essay, total, max, pct: max ? total / max : 0};
 }
@@ -311,6 +338,7 @@ function readRoster(file, sid) {
 }
 
 function parseKey(txt, q, opts) {
+  txt = txt.replace(/(^|[\s\-–:.)])ص(?=$|[\s,،])/g, '$1أ').replace(/(^|[\s\-–:.)])خ(?=$|[\s,،])/g, '$1ب').replace(/✓|✔/g, 'أ').replace(/✗|✘/g, 'ب');
   const t = txt.replace(/[0-9٠-٩]+\s*[-–:.)]\s*/g, ' ').replace(/هـ/g, 'ه').split(/[\s,،]+/).filter(Boolean);
   const letters = t.length >= q ? t : [...txt.replace(/[^أابجدهـو]/g, '').replace(/هـ/g, 'ه')];
   const map = {'أ': 0, 'ا': 0, 'ب': 1, 'ج': 2, 'د': 3, 'ه': 4, 'و': 5};
@@ -326,15 +354,39 @@ function newExam(s, secs) {
   <div><label>عدد البدائل</label><select id="o"><option>3</option><option selected>4</option><option>5</option></select></div>
   <div><label>درجة كل سؤال</label><input id="mk" type="number" value="1" step="0.5" min="0.5"></div>
   <div><label>درجة المقالي (يدوي)</label><input id="es" type="number" value="10" min="0"></div></div>
-  <label>شكل ورقة التظليل</label><select id="fm"><option value="half" selected>نصف ورقة A4 · نسختان في الورقة تُقصّان · بدون رقم (الاسم بخط اليد)</option><option value="top">ورقة A4 · الإجابات في النصف العلوي وتحتها بيانات الطالب ورسالة تشجيعية</option><option value="full">ورقة A4 كاملة بالأعمدة · فيها رقم الطالب</option></select>
+  <label>شكل ورقة التظليل</label><select id="fm"><option value="half" selected>نصف ورقة A4 · نسختان في الورقة تُقصّان · بدون رقم (الاسم بخط اليد)</option><option value="top">ورقة A4 · الإجابات في النصف العلوي وتحتها بيانات الطالب ورسالة تشجيعية</option><option value="full">ورقة A4 كاملة بالأعمدة · فيها رقم الطالب</option><option value="parts">🧩 اختبار شامل بأقسام: اختيار، صح وخطأ، توصيل، تعيين، ترتيب، مقالي</option></select>
+  <div id="pz" class="pz" hidden><b>أقسام الاختبار</b><small class="mut">بالترتيب كما في ورقة الأسئلة. أرقام الأسئلة تتسلسل تلقائيًا، والمقالي يُظلل المعلم درجته في أسفل ورقة الإجابة.</small><div id="pzl"></div><button class="btn sm light" id="pzAdd" type="button">➕ إضافة قسم</button><div id="pzSum" class="mut"></div></div>
   <label>الفصول المشمولة</label>${secs.length ? `<div class="deptc" id="scb">${secs.map(x => `<label><input type="checkbox" value="${esc(x)}" checked> ${esc(x)} <small class="mut">(${subjRoster(s.id).filter(r => r.section === x).length})</small></label>`).join('')}</div>` : `<input id="sc" value="3/1، 3/2">`}
   <label>نموذج الإجابة (اختياري هنا: اكتب الحروف مثل 1-أ 2-ج … أو اتركه فارغًا وتختار الإجابات بالضغط في الخطوة التالية)</label><textarea id="k" placeholder="1-أ 2-ج 3-ب 4-د"></textarea>
   
   <div class="row"><button class="btn" id="ok">حفظ الاختبار</button><button class="btn light" id="cx">إلغاء</button></div></div>`;
   document.body.appendChild(m);
   m.querySelector('#cx').onclick = () => m.remove();
+  // محرر الأقسام للاختبار الشامل
+  const P0 = [{t: 'mcq', n: 10, mark: 1}, {t: 'tf', n: 5, mark: 1}, {t: 'match', n: 4, mark: 1}, {t: 'essay', n: 2, max: 3}];
+  const pzRow = p => `<div class="pzr"><select class="pt">${Object.entries(PT).map(([k, v]) => `<option value="${k}"${k === p.t ? ' selected' : ''}>${v[0]} ${v[1]}</option>`).join('')}</select>
+    <label>عدد <input class="pn" type="number" min="1" max="${p.t === 'essay' ? 6 : 80}" value="${p.n}"></label><label class="pm">${p.t === 'essay' ? 'درجة كل سؤال (حتى 10)' : 'درجة السؤال'} <input class="pv" type="number" min="0.5" step="0.5" max="${p.t === 'essay' ? 10 : 20}" value="${p.t === 'essay' ? p.max : p.mark}"></label><button class="btn sm light px" type="button">✕</button></div>`;
+  const readParts = () => [...m.querySelectorAll('.pzr')].map(r => { const t = r.querySelector('.pt').value, n = Math.max(1, +r.querySelector('.pn').value || 1), v = +r.querySelector('.pv').value || 1;
+    return t === 'essay' ? {t, title: PT[t][1].replace(/ \(.*/, ''), n: Math.min(6, n), max: Math.min(10, Math.round(v))} : {t, title: PT[t][1], n, mark: v}; });
+  const pzSum = () => { const P = readParts(), o = P.filter(p => p.t !== 'essay'), e = P.filter(p => p.t === 'essay');
+    m.querySelector('#pzSum').innerHTML = `المجموع: <b>${o.reduce((t, p) => t + p.n, 0)}</b> سؤال تظليل (${r1x(o.reduce((t, p) => t + p.n * p.mark, 0))} درجة)${e.length ? ` + <b>${e.reduce((t, p) => t + p.n, 0)}</b> مقالي (${e.reduce((t, p) => t + p.n * p.max, 0)} درجة)` : ''}`; };
+  const pzDraw = P => { m.querySelector('#pzl').innerHTML = P.map(pzRow).join(''); m.querySelectorAll('.pzr').forEach((r, i) => { r.querySelector('.px').onclick = () => { const Q = readParts(); Q.splice(i, 1); pzDraw(Q); }; r.querySelector('.pt').onchange = () => pzDraw(readParts().map((p, j) => j === i && p.t === 'essay' ? {...p, n: Math.min(p.n, 6), max: 3} : p)); r.querySelectorAll('input').forEach(x => x.oninput = pzSum); }); pzSum(); };
+  m.querySelector('#pzAdd').onclick = () => pzDraw(readParts().concat({t: 'mcq', n: 5, mark: 1}));
+  m.querySelector('#fm').onchange = () => { const on = m.querySelector('#fm').value === 'parts'; m.querySelector('#pz').hidden = !on; m.querySelector('.form2').style.display = on ? 'none' : ''; if (on && !m.querySelector('.pzr')) pzDraw(P0); };
   m.querySelector('#ok').onclick = () => {
     const v = id => m.querySelector('#' + id).value;
+    if (v('fm') === 'parts') {
+      const P = readParts(), oq = P.filter(p => p.t !== 'essay').reduce((t, p) => t + p.n, 0);
+      if (!P.length) return alert('أضف قسمًا واحدًا على الأقل.');
+      if (oq > 80) return alert('أقصى عدد لأسئلة التظليل 80 سؤالًا.');
+      if (P.filter(p => p.t === 'essay').reduce((t, p) => t + p.n, 0) > 6) return alert('أقصى عدد للأسئلة المقالية في ورقة الإجابة 6 أسئلة.');
+      const ex = {id: uid(), subjectId: s.id, name: v('n') || 'اختبار', essayMax: 0, sections: m.querySelector('#scb') ? [...m.querySelectorAll('#scb input:checked')].map(c => c.value) : v('sc').split(/[،,]/).map(x => x.trim()).filter(Boolean), results: [], date: new Date().toISOString().slice(0, 10)};
+      applyParts(ex, P);
+      const empty = !v('k').trim(), key = empty ? Array(ex.q).fill(0) : parseKey(v('k'), ex.q, 4);
+      if (!key) return alert(`نموذج الإجابة يجب أن يحوي ${ex.q} إجابة (أ ب ج د، ولصح وخطأ: ص أو خ).`);
+      ex.key = key; if (!empty) ex.keySet = true;
+      db.exams.push(ex); save(); m.remove(); location.hash = `#/e/${ex.id}`; if (empty || !ex.q) setTimeout(() => ex.q && keyEditor(ex, () => route()), 300); return;
+    }
     const q = +v('q'), opts = +v('o'), empty = !v('k').trim(), key = empty ? Array(q).fill(0) : parseKey(v('k'), q, opts);
     const half = v('fm') !== 'full';
     if (half && q > OMR.halfCap(opts)) return alert(`نصف الورقة يتسع حتى ${OMR.halfCap(opts)} سؤالًا مع ${opts} بدائل. اختر الورقة الكاملة أو قلّل الأسئلة.`);
@@ -356,7 +408,7 @@ function examPage(id, tab) {
   if (ROLE === 'school' && !ex.approved) { ['results', 'stats', 'analysis'].forEach(k => delete T[k]); tab = 'review'; }
   app.innerHTML = `<div class="crumb"><a href="#/">الرئيسية</a> › <a href="#/s/${s.id}">${esc(s.name)}</a> › ${esc(ex.name)}</div>
   <div class="row" style="justify-content:space-between"><h2>${esc(ex.name)}</h2><div class="row"><button class="btn gold" id="xl">⬇️ تصدير Excel</button><button class="btn" id="rep">🖨️ تقرير الإدارة PDF</button>${ROLE === 'owner' ? '<button class="btn light" id="delEx">🗑️ حذف الاختبار</button>' : ''}</div></div>
-  <p><small>${ex.q} سؤالًا × ${ex.opts} بدائل · درجة السؤال ${ex.mark} · المقالي ${ex.essayMax} · الشعب: ${ex.sections.join('، ')}</small></p>
+  <p><small>${ex.parts ? `🧩 اختبار شامل: ${ex.parts.map(p => `${PT[p.t][0]} ${esc(p.title)} (${p.n})`).join(' · ')} · الدرجة الكلية ${objMax(ex) + essMax(ex)}` : `${ex.q} سؤالًا × ${ex.opts} بدائل · درجة السؤال ${ex.mark} · المقالي ${ex.essayMax}`} · الشعب: ${ex.sections.join('، ')}</small></p>
   <div class="tabs">${Object.entries(T).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" onclick="location.hash='#/e/${ex.id}/${k}'">${t}</button>`).join('')}</div><div id="tab"></div>`;
   $('#xl').onclick = () => exportXL(ex, s);
   $('#rep').onclick = () => adminReport(ex, s);
@@ -404,7 +456,7 @@ function snNote(ex) {
 }
 function snStudent(ex, sn) { const m = sn && ex.snMap && ex.snMap[sn]; return m ? {num: m.num, name: m.name, section: m.section} : null; }
 function bubblesHTML(ex, ans) {
-  return `<div class="bubbles">${ans.map((a, i) => a === -2 ? `<div class="bub f">${i + 1}: مراجعة</div>` : `<div class="bub ${a === ex.key[i] ? 'c' : 'w'}">${i + 1}: ${a >= 0 ? L[a] : '—'}</div>`).join('')}</div>`;
+  return `<div class="bubbles">${ans.map((a, i) => a === -2 ? `<div class="bub f">${i + 1}: مراجعة</div>` : `<div class="bub ${a === ex.key[i] ? 'c' : 'w'}">${i + 1}: ${a >= 0 ? labOf(ex, i, a) : '—'}</div>`).join('')}</div>`;
 }
 function upsert(ex, rec) {
   if (rec.sn) { (ex.snMap ||= {})[rec.sn] = {num: rec.num, name: rec.name, section: rec.section}; }
@@ -416,7 +468,7 @@ function upsert(ex, rec) {
 function keyEditor(ex, done) {
   const k = ex.key.slice();
   const m = document.createElement('div'); m.className = 'modal';
-  const draw = () => m.querySelector('#kg').innerHTML = k.map((a, i) => `<div class="krow"><span>${i + 1}</span>${L.slice(0, ex.opts).map((l, o) => `<button class="kb ${a === o ? 'on' : ''}" data-q="${i}" data-o="${o}">${l}</button>`).join('')}</div>`).join('');
+  const draw = () => m.querySelector('#kg').innerHTML = k.map((a, i) => `${ex.parts && partOfQ(ex, i) && partOfQ(ex, i).from === i + 1 ? `<div class="kpart">${PT[partOfQ(ex, i).t][0]} ${esc(partOfQ(ex, i).title)}</div>` : ''}<div class="krow"><span>${i + 1}</span>${L.slice(0, optsOf(ex, i)).map((l, o) => `<button class="kb ${a === o ? 'on' : ''}" data-q="${i}" data-o="${o}">${labOf(ex, i, o)}</button>`).join('')}</div>`).join('');
   m.innerHTML = `<div class="card"><h3>✏️ نموذج الإجابة – اضغط الإجابة الصحيحة لكل سؤال</h3>
   <label>أو الصق الإجابات مرة واحدة (مثل: 1-أ 2-ج 3-ب … أو أجبد…)</label><div class="row" style="flex-wrap:nowrap"><input id="kt" placeholder="أجبدأ..."><button class="btn sm" id="ka">تطبيق</button></div>
   <div id="kg" class="kgrid"></div>
@@ -547,6 +599,7 @@ async function scanSheet(ex, src) {
   let r; try { r = await OMR.readImage(src, {...ex, idDigits: idDigitsFor(ex)}); }
   catch (e) { return {error: 'تعذّر فتح الصورة. جرّب صورة أخرى.'}; }
   if (!r.error && r.sn && r.snHash !== OMR.examHash(ex)) return {error: `هذه الورقة (رقم ${r.sn}) مطبوعة لاختبار آخر، وليست لهذا الاختبار. تأكد أنك فتحت الاختبار الصحيح.`, wrong: true};
+  if (!r.error && ex.ess) { const ea = r.ans.slice(ex.q); r.es = ea.map((a, k) => a >= 0 ? ex.ess[k].vals[a] : a === -1 ? 0 : null); r.ans = r.ans.slice(0, ex.q); r.pts = r.pts.slice(0, ex.q); }
   return r;
 }
 // رسم النتيجة فوق صورة الورقة: أخضر صحيح، أحمر خطأ (والصحيح بإطار أخضر)، برتقالي للمراجعة
@@ -576,7 +629,7 @@ function gradeTab(ex, el) {
   <div class="gcards">
     <div class="gcard" id="g1"><div class="gico float">🖨️</div><h3>ورقة التظليل</h3>
       <p class="mut">${ex.q} سؤالًا × ${ex.opts} بدائل · ${sheetTxt}</p>
-      ${ex.results.length ? '' : `<select id="fmt"><option value="half"${ex.half && ex.sheet !== 'top' ? ' selected' : ''}>✂️ نصف ورقة A4 · نسختان تُقصّان</option><option value="top"${ex.sheet === 'top' ? ' selected' : ''}>📄 A4 · الإجابات فوق وبيانات الطالب تحت</option><option value="full"${ex.half ? '' : ' selected'}>🧾 A4 كاملة بالأعمدة ورقم الطالب</option></select>`}
+      ${ex.results.length || ex.parts ? (ex.parts ? `<p class="mut" style="font-size:13px">🧩 ${esc(ex.legend)}</p>` : '') : `<select id="fmt"><option value="half"${ex.half && ex.sheet !== 'top' ? ' selected' : ''}>✂️ نصف ورقة A4 · نسختان تُقصّان</option><option value="top"${ex.sheet === 'top' ? ' selected' : ''}>📄 A4 · الإجابات فوق وبيانات الطالب تحت</option><option value="full"${ex.half ? '' : ' selected'}>🧾 A4 كاملة بالأعمدة ورقم الطالب</option></select>`}
       <label class="snopt"><input type="checkbox" id="numb" ${ex.printed ? 'checked' : ''}> 🔢 ترقيم الأوراق <small>(تكشف المكرر والناقص وورقة الاختبار الخطأ)</small></label>
       <div id="numbx" class="snbox" ${ex.printed ? '' : 'hidden'}><div class="row" style="gap:8px"><label>من رقم <input id="nfrom" type="number" min="1" max="1000" value="${ex.printed ? ex.printed.from : 1}"></label><label>عدد الأوراق <input id="ncnt" type="number" min="1" max="500" value="${ex.printed ? ex.printed.count : rosterOf(ex).length || 30}"></label></div>
       ${rosterOf(ex).length ? `<label class="snopt"><input type="checkbox" id="nnames"> اطبع اسم كل طالب على ورقته بترتيب الكشف (${rosterOf(ex).length} طالب)</label>` : ''}</div>
@@ -646,15 +699,16 @@ function gradeTab(ex, el) {
     const draw = () => {
       const rec = {ans}, sc = score(ex, rec), flagged = ans.map((a, i) => a === -2 ? i : -1).filter(i => i >= 0);
       const roster = rosterOf(ex), done = new Set(ex.results.map(r => String(r.num)));
-      out.innerHTML = `<div class="card rcard">${lbl ? `<div class="rhead">📝 ${lbl}</div>` : ''}${res.sn ? `<div class="pill" style="margin-bottom:6px">🔢 ورقة رقم ${res.sn}</div>` : res.snSeen ? '<div class="note warn">رقم الورقة غير واضح في الصورة.</div>' : ''}${dupSn ? `<div class="note bad">⚠️ الورقة رقم ${res.sn} صُحّحت قبل كده باسم <b>${esc(dupSn.name)}</b>. يبدو أنها مصوّرة مرتين.</div>` : ''}<div class="scan"><img src="${overlay(ex, res, ans)}"><div class="badge">${sc.mcq} / ${ex.q * ex.mark}</div></div>
+      out.innerHTML = `<div class="card rcard">${lbl ? `<div class="rhead">📝 ${lbl}</div>` : ''}${res.sn ? `<div class="pill" style="margin-bottom:6px">🔢 ورقة رقم ${res.sn}</div>` : res.snSeen ? '<div class="note warn">رقم الورقة غير واضح في الصورة.</div>' : ''}${dupSn ? `<div class="note bad">⚠️ الورقة رقم ${res.sn} صُحّحت قبل كده باسم <b>${esc(dupSn.name)}</b>. يبدو أنها مصوّرة مرتين.</div>` : ''}<div class="scan"><img src="${overlay(ex, res, ans)}"><div class="badge">${sc.mcq} / ${objMax(ex)}</div></div>
       ${st ? `<h3>${esc(st.name)} <small>(${esc(st.section)})</small>${pre && pre.byAI ? ` <span class="pill ok" title="قرأه الذكاء الاصطناعي">🤖 ${pre.byAI}%</span>` : ''}</h3>`
         : `<div class="note warn">${ex.half ? 'اقرأ اسم الطالب من أعلى الورقة في الصورة، ثم اختره من الكشف أو اكتبه:' : `${res.idOk ? `الرقم المظلل <b>${esc(res.id)}</b> غير موجود في كشف الشعب.` : `رقم الطالب غير واضح (${esc(res.id)}).`} اختر الطالب:`}</div>
         ${roster.length ? `<select id="who"><option value="">— اختر الطالب من الكشف —</option>${roster.map(r => `<option value="${esc(r.num)}">${done.has(String(r.num)) ? '✔ ' : ''}${esc(r.name)} · ${esc(r.section)}</option>`).join('')}</select>` : ''}
         ${res.nameCrop ? `<img class="ncrop" src="${res.nameCrop}" alt="">` : ''}<div class="row" style="gap:8px;margin-top:6px"><input id="tname" value="${esc(aiRead || '')}" placeholder="${roster.length ? 'أو اكتب الاسم إن لم يكن في الكشف' : 'اكتب اسم الطالب'}" style="flex:3;min-width:180px"><input id="tsec" placeholder="الشعبة" value="${esc(ex.sections[0] || '')}" style="flex:1;min-width:80px"></div>`}
       <p>صحيح ${sc.correct} من ${ex.q}${flagged.length ? ` · <span class="pill warn">${flagged.length} سؤال للمراجعة</span>` : ''}</p>
-      ${flagged.length ? `<div class="fix"><b>اختر إجابة كل سؤال للمراجعة كما تراه في الصورة:</b>${flagged.map(i => `<div class="krow"><span>${i + 1}</span>${L.slice(0, ex.opts).map((l, o) => `<button class="kb" data-q="${i}" data-o="${o}">${l}</button>`).join('')}<button class="kb x" data-q="${i}" data-o="-1">فارغ/ملغى</button></div>`).join('')}</div>` : ''}
+      ${flagged.length ? `<div class="fix"><b>اختر إجابة كل سؤال للمراجعة كما تراه في الصورة:</b>${flagged.map(i => `<div class="krow"><span>${i + 1}</span>${L.slice(0, optsOf(ex, i)).map((l, o) => `<button class="kb" data-q="${i}" data-o="${o}">${labOf(ex, i, o)}</button>`).join('')}<button class="kb x" data-q="${i}" data-o="-1">فارغ/ملغى</button></div>`).join('')}</div>` : ''}
       ${bubblesHTML(ex, ans)}
-      <label>درجة المقالي (من ${ex.essayMax})</label><input id="ess" type="number" min="0" max="${ex.essayMax}" step="0.5" value="0" style="max-width:140px">
+      ${ex.ess ? `<label>درجات الأسئلة المقالية (كما ظللها المعلم)</label><div class="row" style="gap:6px">${ex.ess.map((e, k) => `<span class="esin">م${k + 1}<input id="es${k}" type="number" min="0" max="${e.max}" step="0.5" value="${res.es && res.es[k] != null ? res.es[k] : ''}" placeholder="؟" style="${res.es && res.es[k] == null ? 'border-color:#e67e00' : ''}"><small>/${e.max}</small></span>`).join('')}</div>` : ''}
+      <label${ex.essayMax ? '' : ' hidden'}>درجة المقالي (من ${ex.essayMax})</label><input id="ess" type="number" min="0" max="${ex.essayMax}" step="0.5" value="0" style="max-width:140px"${ex.essayMax ? '' : ' hidden'}>
       <div class="row" style="margin-top:10px"><button class="btn" id="sv">✔ حفظ ${next ? 'والتالي' : 'والانتقال للورقة التالية'}</button>${next ? '<button class="btn light" id="skip">تخطي</button>' : ''}</div></div>`;
       out.scrollIntoView({behavior: 'smooth'});
       out.querySelectorAll('.fix .kb').forEach(b => b.onclick = () => { ans[+b.dataset.q] = +b.dataset.o; draw(); });
@@ -669,7 +723,7 @@ function gradeTab(ex, el) {
         if (ans.includes(-2) && !confirm('ما زالت هناك أسئلة للمراجعة، وستُحسب خطأ حتى تعدّلها. حفظ؟')) return;
         if (dupSn && String(dupSn.num) !== String(st.num) && !confirm(`هذه الورقة رقم ${res.sn} محفوظة باسم ${dupSn.name}. حفظها أيضًا باسم ${st.name}؟`)) return;
         if (ex.results.some(r => String(r.num) === String(st.num)) && !confirm(`${st.name} له نتيجة محفوظة. استبدالها؟`)) return;
-        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: ans.slice(), essay: Math.min(+$('#ess').value || 0, ex.essayMax), ...(res.sn ? {sn: res.sn} : {}), ...(res.nameThumb ? {crop: res.nameThumb} : {})});
+        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: ans.slice(), essay: Math.min(+$('#ess').value || 0, ex.essayMax), ...(ex.ess ? {es: ex.ess.map((e, k) => { const x = $('#es' + k); return x && x.value !== '' ? Math.min(+x.value, e.max) : null; })} : {}), ...(res.sn ? {sn: res.sn} : {}), ...(res.nameThumb ? {crop: res.nameThumb} : {})});
         const sn1 = el.querySelector('#snn'); if (sn1) sn1.innerHTML = snNote(ex);
         if (next) return next();
         const saved = ex.results.find(x => String(x.num) === String(st.num));
@@ -739,11 +793,11 @@ function gradeTab(ex, el) {
       const dup = st && ex.results.some(r => String(r.num) === String(st.num));
       const flags = res.ans.filter(a => a === -2).length;
       if (st && !dup && (mode === 'all' || !flags)) {
-        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: res.ans, essay: 0, ...(res.sn ? {sn: res.sn} : {}), ...(it.byAI ? {ai: it.byAI} : {}), ...(res.nameThumb ? {crop: res.nameThumb} : {})});
+        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: res.ans, essay: 0, ...(res.es ? {es: res.es} : {}), ...(res.sn ? {sn: res.sn} : {}), ...(it.byAI ? {ai: it.byAI} : {}), ...(res.nameThumb ? {crop: res.nameThumb} : {})});
         Object.assign(row, {ok: true, sc: score(ex, {ans: res.ans}), flags}); continue;
       }
       if (mode === 'all' && !st) { // تُحفظ الدرجة الآن، والاسم يُؤكَّد لاحقًا من شاشة الأسماء
-        k++; const tmp = {num: 'u' + uid(), name: `ورقة بدون اسم ${k}`, section: ex.sections[0] || 'بدون شعبة', ans: res.ans, essay: 0, pending: true, ...(res.nameThumb ? {crop: res.nameThumb} : {}), ...(it.ai && it.ai.read ? {aiRead: it.ai.read} : {}), ...(res.sn ? {sn: res.sn} : {})};
+        k++; const tmp = {num: 'u' + uid(), name: `ورقة بدون اسم ${k}`, section: ex.sections[0] || 'بدون شعبة', ans: res.ans, essay: 0, ...(res.es ? {es: res.es} : {}), pending: true, ...(res.nameThumb ? {crop: res.nameThumb} : {}), ...(it.ai && it.ai.read ? {aiRead: it.ai.read} : {}), ...(res.sn ? {sn: res.sn} : {})};
         upsert(ex, tmp); Object.assign(row, {ok: true, pend: true, st: tmp, sc: score(ex, {ans: res.ans}), flags}); continue;
       }
       row.why = dup ? 'محفوظ سابقًا' : !st ? (ex.half ? 'اختيار الاسم' : 'رقم الطالب') : 'أسئلة للمراجعة';
@@ -755,7 +809,7 @@ function gradeTab(ex, el) {
     ${aiErr ? `<div class="note warn">${esc(aiErr)}</div>` : ''}
     ${pend ? `<div class="note warn">🟠 ${pend} ورقة اسمها يحتاج تأكيد. <button class="btn sm gold" id="nmBtn">✍️ تأكيد الأسماء</button></div>` : ''}
     <div class="tbl"><table><tr><th>#</th><th>رقم الورقة</th><th>الطالب</th><th>الاختيار من متعدد</th><th>الحالة</th></tr>
-    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.sn || '—'}</td><td>${r.st ? esc(r.st.name) : '—'}${r.ai ? ` <span class="pill ok" title="قرأه الذكاء الاصطناعي بثقة ${r.ai}%">🤖</span>` : ''}</td><td>${r.ok ? `${r.sc.mcq} / ${ex.q * ex.mark}` : '—'}</td>
+    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.sn || '—'}</td><td>${r.st ? esc(r.st.name) : '—'}${r.ai ? ` <span class="pill ok" title="قرأه الذكاء الاصطناعي بثقة ${r.ai}%">🤖</span>` : ''}</td><td>${r.ok ? `${r.sc.mcq} / ${objMax(ex)}` : '—'}</td>
     <td>${r.ok ? (r.pend ? '<span class="pill warn">🟠 الاسم يحتاج تأكيد</span>' : '<span class="pill ok">حُفظت</span>') + (r.flags ? ` <span class="pill warn">${r.flags} سؤال غير واضح</span>` : '') : `<span class="pill ${r.why === 'لم تُقرأ' || r.why === 'اختبار آخر' ? 'bad' : 'warn'}">${r.why}</span>`}</td></tr>`).join('')}</table></div>
     ${queue.length ? `<button class="btn gold" id="rv">🔍 مراجعة ${queue.length} ورقة الآن</button>` : ''} <a class="btn light" href="#/e/${ex.id}/results">📋 عرض كل النتائج</a>${snNote(ex)}</div>`;
     const total = queue.length;
@@ -829,7 +883,7 @@ function namesScreen(ex, done, only) {
     <p class="mut">اكتب أول حرفين ويظهر الاسم من الكشف. اترك الخانة فارغة لتأجيلها.</p>${msg ? `<div class="note warn">${esc(msg)}</div>` : ''}
     <datalist id="rl">${roster.map(r => `<option value="${esc(r.name)}">${esc(r.section)}</option>`).join('')}</datalist>
     <div class="nlist">${list.map(r => `<div class="nrow">${r.crop ? `<img src="${r.crop}" alt="">` : '<div class="mut">لا توجد صورة للاسم</div>'}
-      <div class="row" style="gap:8px"><input list="rl" data-n="${esc(r.num)}" value="${esc(r.aiRead || (/^ورقة بدون اسم/.test(r.name) ? '' : r.name))}" placeholder="اسم الطالب"><small class="mut">${esc(r.name)} · ${score(ex, r).mcq} / ${ex.q * ex.mark}</small></div></div>`).join('')}</div>
+      <div class="row" style="gap:8px"><input list="rl" data-n="${esc(r.num)}" value="${esc(r.aiRead || (/^ورقة بدون اسم/.test(r.name) ? '' : r.name))}" placeholder="اسم الطالب"><small class="mut">${esc(r.name)} · ${score(ex, r).mcq} / ${objMax(ex)}</small></div></div>`).join('')}</div>
     ${!db.aiKey && list.some(r => r.crop) ? `<div class="note warn">🤖 قراءة الأسماء بالذكاء الاصطناعي غير مفعّلة بعد.${ROLE === 'owner' ? ' <button class="btn sm gold" id="nKey">فعّلها الآن</button>' : ' اطلب من مدير المنصة تفعيلها.'}</div>` : ''}
     <div class="row" style="margin-top:12px">${db.aiKey && list.some(r => r.crop) ? `<button class="btn gold shine" id="nAi">🤖 اقرأ ${list.filter(r => r.crop).length} اسم بالذكاء الاصطناعي</button>` : ''}<button class="btn gold" id="nOk">💾 حفظ الأسماء</button><button class="btn light" id="nCx">إغلاق</button></div></div>`;
     m.querySelector('#nCx').onclick = () => { if (only && only.pending && !/^ورقة بدون اسم/.test(only.name)) delete only.pending; m.remove(); done && done(); };
@@ -1095,12 +1149,13 @@ function gradedSheetHTML(ex, r, subj) {
   const per = Math.ceil(ex.q / Math.max(1, Math.min(5, Math.ceil(ex.q / 10))));
   const cols = []; for (let i = 0; i < ex.q; i += per) cols.push([...Array(Math.min(per, ex.q - i)).keys()].map(k => i + k));
   const cell = i => { const a = r.ans[i], k = ex.key[i]; if (a !== k) wrong.push(i + 1);
-    return `<div class="gq"><span class="gn">${i + 1}</span>${L5.map((l, o) => `<i class="${o === k && a === k ? 'ok' : o === a ? 'no' : o === k ? 'key' : ''}">${o === a && a !== k ? '✗' : o === k && a === k ? '✔' : l}</i>`).join('')}</div>`; };
+    return `<div class="gq"><span class="gn">${i + 1}</span>${L5.slice(0, optsOf(ex, i)).map((l, o) => `<i class="${o === k && a === k ? 'ok' : o === a ? 'no' : o === k ? 'key' : ''}">${o === a && a !== k ? '✗' : o === k && a === k ? '✔' : labOf(ex, i, o)}</i>`).join('')}</div>`; };
   const body = cols.map(c => `<div class="gcol">${c.map(cell).join('')}</div>`).join('');
   return `<div class="gs-sheet"><div class="gh"><img src="${new URL('logo.png', location.href).href}"><div class="gt"><b>مدارس التربية الإسلامية – ورقة نتيجة مصححة</b><span>${esc(subj)} · ${esc(ex.name)} · ${esc(ex.date || '')}</span></div>
   <div class="gsc"><b>${s.total}</b><small>من ${s.max}</small></div></div>
   <div class="gi"><span class="gnm">الطالب: ${r.crop ? `<img src="${r.crop}" alt="">` : ''}<b>${esc(r.name)}</b></span><span>الشعبة: <b>${esc(r.section)}</b></span><span>صحيح: <b>${s.correct}</b> من ${ex.q}</span>${ex.essayMax ? `<span>المقالي: <b>${s.essay}</b> / ${ex.essayMax}</span>` : ''}<span>النسبة: <b>${Math.round(s.pct * 100)}%</b></span></div>
   <div class="gb">${body}</div>
+  ${ex.parts ? `<div class="gpp">${partScores(ex, r).map(x => `<span>${PT[x.p.t][0]} ${esc(x.p.title)}: <b>${x.got}</b> / ${x.max}</span>`).join('')}${ex.ess ? `<span>✍️ المقالي: ${ex.ess.map((e, k) => `م${k + 1} <b>${r.es && r.es[k] != null ? r.es[k] : '—'}</b>/${e.max}`).join(' · ')}</span>` : ''}</div>` : ''}
   <div class="gw">${wrong.length ? `أسئلة الخطأ: <b>${wrong.join('، ')}</b>` : '🌟 إجابات صحيحة بالكامل، ما شاء الله'}</div>
   <div class="gap"><div class="gapb"><b>اعتماد مشرف المادة</b><div class="gapr"><div><small>الاسم</small><span>${ex.approved ? esc(ex.approved.name) : ''}</span></div><div><small>التوقيع</small><span>${ex.approved && ex.approved.sig ? `<img src="${ex.approved.sig}">` : ''}</span></div></div></div></div>
   <div class="gleg">✔ إجابة صحيحة · ✗ إجابة الطالب الخاطئة · الحرف المحاط بالأخضر هو الإجابة الصحيحة</div></div>`;
@@ -1124,6 +1179,7 @@ function printGraded(ex, list) {
 .gq{display:flex;align-items:center;gap:1.2mm}.gn{width:6mm;text-align:left;font-weight:800;font-size:3.2mm}
 .gq i{width:5mm;height:5mm;border-radius:50%;border:.3mm solid #999;display:grid;place-items:center;font-style:normal;font-size:2.7mm;color:#888}
 .gq i.ok{background:#1d9b3c;border-color:#1d9b3c;color:#fff;font-weight:800}.gq i.no{background:#d33;border-color:#d33;color:#fff;font-weight:800}.gq i.key{border:.7mm solid #1d9b3c;color:#1d9b3c;font-weight:800}
+.gpp{display:flex;flex-wrap:wrap;gap:1mm 4mm;font-size:3.1mm;color:#0b4d1f}.gpp span{background:#eef6f0;border-radius:1.5mm;padding:.6mm 2mm}
 .gw{font-size:3.3mm;background:#fff6e0;border-right:1mm solid #c9a227;padding:1.3mm 3mm;border-radius:1.5mm}
 .gap{display:flex;justify-content:center}.gapb{width:100mm;border:.35mm solid #0b4d1f;border-radius:2.5mm;padding:1.2mm 4mm 1.5mm;text-align:center;background:linear-gradient(#fff,#f6fbf7)}
 .gapb>b{display:block;color:#0b4d1f;font-size:3.6mm;border-bottom:.25mm solid #c9a227;padding-bottom:.8mm;margin:0 18mm 1mm}
@@ -1141,8 +1197,8 @@ function resultsTab(ex, el, sec = '') {
   el.innerHTML = `<div class="row" style="margin-bottom:10px">${secSelect(ex, sec)}<small>${rows.length} طالبًا · درجة المقالي قابلة للتعديل مباشرة</small>
   <button class="btn shine" id="marks">📋 كشف الدرجات (طباعة)</button><button class="btn gold shine" id="prAll">🖨️ طباعة الأوراق المصححة${sec ? ` (${esc(sec)})` : ' (الكل)'}</button>${EDIT && db.aiKey && ex.results.some(r => r.crop) && subjRoster(ex.subjectId).length ? '<button class="btn light" id="reM" title="يعيد قراءة أسماء كل الأوراق من صورها المحفوظة ويطابقها مع كشف الصف">🔁 إعادة مطابقة الأسماء مع الكشف</button>' : ''}</div>
   <div class="tbl"><table><tr><th>رقم الطالب</th><th>الاسم الرباعي</th><th>الشعبة</th><th>اختيار من متعدد</th><th>المقالي</th><th>المجموع</th><th>النسبة</th><th>الحالة</th><th>ولي الأمر</th></tr>
-  ${rows.map(({r, s}) => `<tr><td>${/^[nhu]/.test(String(r.num)) ? '' : esc(r.num)}</td><td>${r.crop ? `<img class="rcrop" src="${r.crop}" alt="">` : ''}${r.pending ? `<span class="pill warn">🟠 ${esc(r.name)}</span>` : `<a href="#/st/${encodeURIComponent(r.num)}">${esc(r.name)}</a>`}${r.ai ? ' <span title="قرأه الذكاء الاصطناعي">🤖</span>' : ''}${EDIT ? ` <button class="btn sm light rnm" data-n="${esc(r.num)}" title="تعديل الاسم">✏️</button>` : ''}</td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
-  <td><input class="ess" ${EDIT ? '' : 'disabled'} type="number" min="0" max="${ex.essayMax}" step="0.5" value="${s.essay}" data-n="${esc(r.num)}"></td><td><b>${s.total}</b> / ${s.max}</td><td>${Math.round(s.pct * 100)}%</td>
+  ${rows.map(({r, s}) => `<tr><td>${/^[nhu]/.test(String(r.num)) ? '' : esc(r.num)}</td><td>${r.crop ? `<img class="rcrop" src="${r.crop}" alt="">` : ''}${r.pending ? `<span class="pill warn">🟠 ${esc(r.name)}</span>` : `<a href="#/st/${encodeURIComponent(r.num)}">${esc(r.name)}</a>`}${r.ai ? ' <span title="قرأه الذكاء الاصطناعي">🤖</span>' : ''}${EDIT ? ` <button class="btn sm light rnm" data-n="${esc(r.num)}" title="تعديل الاسم">✏️</button>` : ''}</td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}${ex.parts ? `<div class="pchips">${partScores(ex, r).filter(x => x.p.t !== 'essay').map(x => `<span title="${esc(x.p.title)}">${PT[x.p.t][0]} ${x.got}/${x.max}</span>`).join('')}</div>` : ''}</td>
+  <td>${ex.ess ? `<b>${s.essay}</b> / ${essMax(ex)}${(r.es || []).some(v => v == null) ? ' <span class="pill warn">ناقص</span>' : ''}${EDIT ? ` <button class="btn sm light esb" data-n="${esc(r.num)}" title="تعديل درجات المقالي">✏️</button>` : ''}` : `<input class="ess" ${EDIT ? '' : 'disabled'} type="number" min="0" max="${ex.essayMax}" step="0.5" value="${s.essay}" data-n="${esc(r.num)}">`}</td><td><b>${s.total}</b> / ${s.max}</td><td>${Math.round(s.pct * 100)}%</td>
   <td>${s.pct >= TOP ? '<span class="pill ok">متفوق</span>' : s.pct < PASS ? '<span class="pill bad">علاجي</span>' : s.pct < WEAK ? '<span class="pill warn">متابعة</span>' : ''}</td><td><button class="btn sm light card1" data-n="${esc(r.num)}" title="بطاقة نتيجة لولي الأمر">📤 بطاقة</button> <button class="btn sm light pr1" data-n="${esc(r.num)}" title="طباعة الورقة المصححة">🖨️</button></td></tr>`).join('') || '<tr><td colspan="9">لا توجد نتائج بعد.</td></tr>'}</table></div>`;
   $('#sec').onchange = e => resultsTab(ex, el, e.target.value);
   if (EDIT && ex.results.some(r => r.pending)) {
@@ -1156,6 +1212,9 @@ function resultsTab(ex, el, sec = '') {
     const mn = d.querySelector('#manN'); if (mn) mn.onclick = () => namesScreen(ex, () => resultsTab(ex, el, sec));
     const ks = d.querySelector('#kSave'); if (ks) ks.onclick = () => { const v = d.querySelector('#kIn').value.trim(); if (!v) return alert('الصق المفتاح أولًا.'); db.aiKey = v; save(); go(); };
   }
+  el.querySelectorAll('.esb').forEach(b => b.onclick = () => { const r = ex.results.find(x => String(x.num) === b.dataset.n); if (!r) return; const es = (r.es || []).slice();
+    for (let k = 0; k < ex.ess.length; k++) { const v = prompt(`${r.name}\nدرجة السؤال المقالي م${k + 1} (من ${ex.ess[k].max}):`, es[k] ?? ''); if (v === null) return; es[k] = v === '' ? null : Math.max(0, Math.min(ex.ess[k].max, +v || 0)); }
+    r.es = es; save(); resultsTab(ex, el, sec); });
   el.querySelectorAll('.card1').forEach(b => b.onclick = () => parentCard(ex, ex.results.find(x => x.num === b.dataset.n)));
   el.querySelectorAll('.pr1').forEach(b => b.onclick = () => printGraded(ex, [ex.results.find(x => x.num === b.dataset.n)]));
   el.querySelectorAll('.rnm').forEach(b => b.onclick = () => { const r = ex.results.find(x => String(x.num) === b.dataset.n); if (!r) return; r.pending = true; namesScreen(ex, () => resultsTab(ex, el, sec), r); });
@@ -1200,10 +1259,13 @@ function analysisTab(ex, el, sec = '') {
   el.innerHTML = `<div class="row" style="margin-bottom:10px">${secSelect(ex, sec)}<small>الأسئلة التي تقل نسبة إجابتها الصحيحة عن 50% باللون الأحمر.</small></div>
   ${(() => { const bad = qa.filter(q => q.D !== null && q.D < .2); return `<div class="kpis"><div class="kpi"><b>${qa.filter(q => q.pct < .3).length}</b><span>أسئلة صعبة (أقل من 30%)</span></div><div class="kpi"><b>${qa.filter(q => q.pct >= .85).length}</b><span>أسئلة سهلة جدًا</span></div><div class="kpi"><b>${qa.filter(q => q.D >= .3).length}</b><span>أسئلة مميِّزة جيدًا</span></div><div class="kpi"><b>${bad.length}</b><span>أسئلة تحتاج مراجعة صياغتها</span></div></div>
   <div class="note"><b>معامل الصعوبة</b> = نسبة من أجاب صحيحًا. <b>معامل التمييز</b> = نسبة الصحيح عند أعلى 27% من الطلاب ناقص نسبته عند أدنى 27%؛ 0.4 فأكثر ممتاز، وأقل من 0.2 يعني أن السؤال لا يفرّق بين المتمكن وغيره${bad.length ? ` (راجع: ${bad.map(q => 'س' + q.q).join('، ')})` : ''}.</div>`; })()}
+  ${ex.parts ? (() => { const R = secRows(ex, sec); return `<div class="card"><h3>🧩 أداء الطلاب في كل قسم</h3><div class="tbl"><table><tr><th>القسم</th><th>الأسئلة</th><th>متوسط الدرجة</th><th>النسبة</th>${ex.sections.map(x => `<th>${esc(x)}</th>`).join('')}<th>أصعب سؤال</th></tr>${ex.parts.map((p, pi) => { const avg = L4 => L4.length ? L4.reduce((t, r) => t + partScores(ex, r)[pi].got, 0) / L4.length : 0, mx = p.t === 'essay' ? p.n * p.max : p.n * p.mark, a = avg(R);
+    const hq = p.t === 'essay' ? null : qa.slice(p.from - 1, p.from - 1 + p.n).sort((x, y) => x.pct - y.pct)[0];
+    return `<tr><td>${PT[p.t][0]} <b>${esc(p.title)}</b></td><td>${p.t === 'essay' ? `م${p.from}–م${p.from + p.n - 1}` : `${p.from}–${p.from + p.n - 1}`}</td><td>${r1(a)} / ${mx}</td><td><div class="row" style="flex-wrap:nowrap"><div class="bar ${a / mx < .5 ? 'low' : ''}"><i style="width:${mx ? a / mx * 100 : 0}%"></i></div>${mx ? Math.round(a / mx * 100) : 0}%</div></td>${ex.sections.map(x => `<td>${mx ? Math.round(avg(secRows(ex, x)) / mx * 100) : 0}%</td>`).join('')}<td>${hq ? `س${hq.q} (${Math.round(hq.pct * 100)}%)` : '—'}</td></tr>`; }).join('')}</table></div></div>`; })() : ''}
   <div class="card"><h3>نسبة الإجابة الصحيحة لكل سؤال حسب الشعبة</h3><canvas id="c3" height="110"></canvas></div>
   <h3>أكثر بديل خاطئ اختاره الطلاب (لاكتشاف المفاهيم الخاطئة)</h3>
   <div class="tbl"><table><tr><th>السؤال</th><th>الإجابة الصحيحة</th><th>نسبة الصحيح</th>${ex.sections.map(s => `<th>${esc(s)}</th>`).join('')}<th>الصعوبة</th><th>التمييز</th><th>أكثر بديل خاطئ</th><th>نسبة اختياره</th><th>للمراجعة</th></tr>
-  ${qa.map((q, i) => `<tr><td>${q.q}</td><td>${L[q.key]}</td><td><div class="row" style="flex-wrap:nowrap"><div class="bar ${q.pct < .5 ? 'low' : ''}"><i style="width:${q.pct * 100}%"></i></div>${Math.round(q.pct * 100)}%</div></td>
+  ${qa.map((q, i) => `<tr><td>${ex.parts && partOfQ(ex, i) ? PT[partOfQ(ex, i).t][0] + ' ' : ''}${q.q}</td><td>${labOf(ex, i, q.key)}</td><td><div class="row" style="flex-wrap:nowrap"><div class="bar ${q.pct < .5 ? 'low' : ''}"><i style="width:${q.pct * 100}%"></i></div>${Math.round(q.pct * 100)}%</div></td>
   ${perSec.map(p => `<td>${Math.round(p[i].pct * 100)}%</td>`).join('')}<td><span class="pill ${diffLabel(q.pct)[1]}">${diffLabel(q.pct)[0]}</span></td><td>${q.D === null ? '—' : r1(q.D * 100) / 100} <span class="pill ${discLabel(q.D)[1]}">${discLabel(q.D)[0]}</span></td><td>${q.wrong >= 0 ? `<b style="color:var(--bad)">${L[q.wrong]}</b>` : '—'}</td><td>${Math.round(q.wrongPct * 100)}%</td><td>${q.flag || ''}</td></tr>`).join('')}</table></div>`;
   $('#sec').onchange = e => analysisTab(ex, el, e.target.value);
   chart($('#c3'), {type: 'bar', data: {labels: qa.map(q => 'س' + q.q), datasets: ex.sections.map((sc, i) => ({label: sc, data: perSec[i].map(q => Math.round(q.pct * 100)), backgroundColor: PAL[i % PAL.length]}))}, options: {scales: {y: {max: 100, beginAtZero: true}}}});
@@ -1392,6 +1454,8 @@ function exportXL(ex, s) {
       ...rows.map(({st, r}, i) => { if (!r) return [i + 1, /^[nh]/.test(st.num) ? '' : st.num, st.name, st.section, '', '', 'غائب', '', 'لم تُصحح له ورقة'];
         const s = score(ex, r); return [i + 1, /^[nhu]/.test(String(r.num)) ? '' : r.num, r.name, r.section, s.mcq, s.essay, s.total, Math.round(s.pct * 100), s.flags ? s.flags + ' سؤال للمراجعة' : '']; })]);
   });
+  if (ex.parts) add('درجات الأقسام', [['الاسم', 'الشعبة', ...ex.parts.map(p => `${p.title} (${p.t === 'essay' ? p.n * p.max : r1x(p.n * p.mark)})`), ...(ex.ess || []).map((e, k) => `م${k + 1} (${e.max})`), 'المجموع'],
+    ...ex.results.map(r => [r.name, r.section, ...partScores(ex, r).map(x => x.got), ...(ex.ess || []).map((e, k) => r.es && r.es[k] != null ? r.es[k] : ''), score(ex, r).total])]);
   add('الإحصائيات', [['الشعبة', 'عدد الطلاب', 'المتوسط', 'أعلى درجة', 'أقل درجة', 'نسبة النجاح %', 'الدرجة الكاملة'],
     ...[...ex.sections, ''].map(sc => { const st = stats(ex, secRows(ex, sc)); return [sc || 'الكل', st.n, r1(st.avg), st.hi, st.lo, Math.round(st.pass * 100), st.max]; })]);
   const qa = qAnalysis(ex, ex.results), perSec = ex.sections.map(sc => qAnalysis(ex, secRows(ex, sc)));

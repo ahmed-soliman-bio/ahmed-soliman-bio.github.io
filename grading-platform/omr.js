@@ -52,7 +52,9 @@
       id.push(col);
     }
     // الأسئلة: أعمدة من اليمين لليسار، 25 سؤالًا في كل عمود، البدائل أ ب ج… من اليمين لليسار
-    const perCol = 25, cols = Math.max(1, Math.ceil(q / perCol));
+    // الاختبار الشامل: بدائل كل سؤال حسب نوعه (صح وخطأ = خياران)، وصفوف درجات المقالي في الأسفل
+    const qo = i => ex.qo ? ex.qo[i] || opts : opts, E = ex.ess || [];
+    const perCol = E.length ? 20 : 25, cols = Math.max(1, Math.ceil(q / perCol));
     const left = 16, right = 194, colW = (right - left) / Math.max(cols, 4);
     const qs = [];
     for (let i = 0; i < q; i++) {
@@ -60,10 +62,14 @@
       const colRight = right - c * colW;
       const y = 120 + r * 6.2;
       const row = [];
-      for (let o = 0; o < opts; o++) row.push({x: colRight - 11 - o * 6.6, y});
-      qs.push({n: i + 1, labelX: colRight - 4, y, opts: row});
+      for (let o = 0; o < qo(i); o++) row.push({x: colRight - 11 - o * 6.6, y});
+      qs.push({n: i + 1, labelX: colRight - 4, y, opts: row, tf: ex.qo && qo(i) === 2});
     }
-    return {id, qs, digits, colW};
+    E.slice(0, 6).forEach((e, k) => {
+      const colRight = 194 - (k % 2) * 89, y = 257 + Math.floor(k / 2) * 7.5;
+      qs.push({n: 'م' + (k + 1), labelX: colRight - 4, y, es: e.vals, opts: e.vals.map((v, o) => ({x: colRight - 13 - o * 6.6, y}))});
+    });
+    return {id, qs, digits, colW, essY: E.length ? 249 : 0};
   }
 
   /* ---------- ورقة التظليل للطباعة ---------- */
@@ -84,12 +90,15 @@
       col.forEach((p, n) => h += bub(p, 'd') + `<span class="dn" style="left:${mm(p.x - BUB / 2)};top:${mm(p.y - BUB / 2)}">${n}</span>`);
     });
     const heads = new Set();
+    const TF = ['ص', 'خ'], inner = (p, t) => `<span class="dn" style="left:${mm(p.x - BUB / 2)};top:${mm(p.y - BUB / 2)}">${t}</span>`;
     lo.qs.forEach(q => {
       const key = q.labelX.toFixed(1);
-      if (!heads.has(key)) { heads.add(key); q.opts.forEach((p, o) => h += `<span class="oh" style="left:${mm(p.x - 3)};top:${mm(113)}">${L[o]}</span>`); }
-      h += `<span class="qn" style="left:${mm(q.labelX - 4)};top:${mm(q.y - 2.2)}">${q.n}</span>`;
-      q.opts.forEach(p => h += bub(p));
+      if (!q.es && !heads.has(key)) { heads.add(key); [0, 1, 2, 3].slice(0, Math.max(...lo.qs.filter(x => !x.es && x.labelX.toFixed(1) === key).map(x => x.opts.length))).forEach(o => h += `<span class="oh" style="left:${mm(q.opts[0].x - o * 6.6 - 3)};top:${mm(113)}">${L[o]}</span>`); }
+      h += `<span class="qn" style="left:${mm(q.labelX - (q.es ? 6 : 4))};top:${mm(q.y - 2.2)}">${q.n}</span>`;
+      q.opts.forEach((p, o) => h += bub(p) + (q.tf ? inner(p, TF[o]) : q.es ? inner(p, q.es[o]) : ''));
     });
+    if (lo.essY) h += `<div class="esh" style="top:${mm(lo.essY)}">درجات الأسئلة المقالية · <b>يظللها المعلم</b> بعد تصحيح الإجابة المكتوبة</div>`;
+    if (ex.legend) h += `<div class="leg">${esc(ex.legend)}</div>`;
     return `<div class="pg">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by Ahmed Soliman</span></div></div>`; };
     const pages = opt && opt.count ? Array.from({length: opt.count}, (_, i) => copy(opt.from + i, opt.names && opt.names[i])).join('') : copy(0);
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة إجابة – ${esc(ex.name)}</title>
@@ -109,6 +118,8 @@
 .nm div{height:14mm;border-bottom:.3mm dashed #999;margin-bottom:4mm}.nm .hint{border:0;font-size:3mm;color:#555;height:auto;margin-top:10mm}
 .lbl{position:absolute;text-align:center;font-size:3.4mm;font-weight:700;color:#0b4d1f}
 .box{position:absolute;width:6mm;height:6mm;border:.3mm solid #999}
+.esh{position:absolute;left:16mm;right:16mm;text-align:center;font-size:3.2mm;color:#0b4d1f;border-top:.4mm solid #0b4d1f;padding-top:1mm}
+.leg{position:absolute;right:20mm;width:110mm;top:95mm;font-size:2.9mm;line-height:1.5;color:#0b4d1f;background:#eef6f0;border-radius:1.5mm;padding:1mm 2mm}
 .ft{position:absolute;bottom:6mm;left:0;right:0;text-align:center;font-size:2.8mm;color:#777}
 </style></head><body>${pages}
 <script>onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`;
