@@ -445,7 +445,9 @@ function gradeTab(ex, el) {
         if (ex.results.some(r => String(r.num) === String(st.num)) && !confirm(`${st.name} له نتيجة محفوظة. استبدالها؟`)) return;
         upsert(ex, {num: st.num, name: st.name, section: st.section, ans: ans.slice(), essay: Math.min(+$('#ess').value || 0, ex.essayMax)});
         if (next) return next();
-        out.innerHTML = `<div class="note">✔ تم حفظ درجة ${esc(st.name)}.</div>`; $('#cam').click();
+        const saved = ex.results.find(x => String(x.num) === String(st.num));
+        out.innerHTML = `<div class="note">✔ تم حفظ درجة ${esc(st.name)}. <button class="btn sm gold" id="pr1">🖨️ طباعة ورقته المصححة</button> <button class="btn sm light" id="nx1">📷 الورقة التالية</button></div>`;
+        $('#pr1').onclick = () => printGraded(ex, [saved]); $('#nx1').onclick = () => $('#cam').click();
       };
       if (next) $('#skip').onclick = next;
     };
@@ -505,15 +507,89 @@ function secSelect(ex, cur) {
   return `<select id="sec" style="max-width:200px"><option value="">كل الشعب</option>${ex.sections.map(s => `<option ${s === cur ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`;
 }
 
+/* ---------- الورقة المصححة للطباعة + التوقيع الإلكتروني ---------- */
+function signaturePad(done) {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card"><h3>✍️ توقيعك الإلكتروني</h3><p class="mut">وقّع بالماوس أو بإصبعك أو بقلم الآيباد. يُحفظ مرة واحدة ويظهر على كل الأوراق المصححة.</p>
+  <canvas id="sp" width="600" height="220" style="width:100%;max-width:600px;aspect-ratio:600/220;border:2px dashed var(--gold);border-radius:14px;background:#fff;touch-action:none;cursor:crosshair"></canvas>
+  ${db.signature ? `<p class="mut" style="font-size:13px">التوقيع الحالي: <img src="${db.signature}" style="height:40px;vertical-align:middle"></p>` : ''}
+  <div class="row" style="margin-top:10px"><button class="btn" id="ok">💾 حفظ التوقيع</button><button class="btn light" id="clr">مسح</button>${db.signature ? '<button class="btn light" id="del">حذف التوقيع</button>' : ''}<button class="btn light" id="cx">إلغاء</button></div></div>`;
+  document.body.appendChild(m);
+  const c = m.querySelector('#sp'), g = c.getContext('2d'); let drawing = false, any = false;
+  g.lineWidth = 3.2; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#0a2a6b';
+  const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.onpointerdown = e => { drawing = any = true; c.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...pt(e)); };
+  c.onpointermove = e => { if (!drawing) return; g.lineTo(...pt(e)); g.stroke(); };
+  c.onpointerup = c.onpointercancel = () => drawing = false;
+  m.querySelector('#clr').onclick = () => { g.clearRect(0, 0, c.width, c.height); any = false; };
+  m.querySelector('#cx').onclick = () => m.remove();
+  const del = m.querySelector('#del'); if (del) del.onclick = () => { db.signature = ''; save(); m.remove(); done && done(); };
+  m.querySelector('#ok').onclick = () => {
+    if (!any) return alert('وقّع أولًا داخل المربع.');
+    // قصّ الفراغ حول التوقيع
+    const d = g.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const t = document.createElement('canvas'); t.width = x1 - x0 + 12; t.height = y1 - y0 + 12;
+    t.getContext('2d').drawImage(c, x0 - 6, y0 - 6, t.width, t.height, 0, 0, t.width, t.height);
+    db.signature = t.toDataURL('image/png'); save(); m.remove(); done && done();
+  };
+}
+
+function gradedSheetHTML(ex, r, subj) {
+  const s = score(ex, r), L5 = L.slice(0, ex.opts), wrong = [];
+  const per = Math.ceil(ex.q / Math.max(1, Math.min(5, Math.ceil(ex.q / 10))));
+  const cols = []; for (let i = 0; i < ex.q; i += per) cols.push([...Array(Math.min(per, ex.q - i)).keys()].map(k => i + k));
+  const cell = i => { const a = r.ans[i], k = ex.key[i]; if (a !== k) wrong.push(i + 1);
+    return `<div class="gq"><span class="gn">${i + 1}</span>${L5.map((l, o) => `<i class="${o === k && a === k ? 'ok' : o === a ? 'no' : o === k ? 'key' : ''}">${o === a && a !== k ? '✗' : o === k && a === k ? '✔' : l}</i>`).join('')}</div>`; };
+  const body = cols.map(c => `<div class="gcol">${c.map(cell).join('')}</div>`).join('');
+  return `<div class="gs-sheet"><div class="gh"><img src="${new URL('logo.png', location.href).href}"><div class="gt"><b>مدارس التربية الإسلامية – ورقة نتيجة مصححة</b><span>${esc(subj)} · ${esc(ex.name)} · ${esc(ex.date || '')}</span></div>
+  <div class="gsc"><b>${s.total}</b><small>من ${s.max}</small></div></div>
+  <div class="gi"><span>الطالب: <b>${esc(r.name)}</b></span><span>الشعبة: <b>${esc(r.section)}</b></span><span>صحيح: <b>${s.correct}</b> من ${ex.q}</span>${ex.essayMax ? `<span>المقالي: <b>${s.essay}</b> / ${ex.essayMax}</span>` : ''}<span>النسبة: <b>${Math.round(s.pct * 100)}%</b></span></div>
+  <div class="gb">${body}</div>
+  <div class="gw">${wrong.length ? `أسئلة الخطأ: <b>${wrong.join('، ')}</b>` : '🌟 إجابات صحيحة بالكامل، ما شاء الله'}</div>
+  <div class="gsig"><div><small>توقيع المعلم</small>${db.signature ? `<img src="${db.signature}">` : ''}<em>أ. أحمد سليمان</em></div><div><small>الختم</small></div><div><small>توقيع ولي الأمر</small></div></div>
+  <div class="gleg">✔ إجابة صحيحة · ✗ إجابة الطالب الخاطئة · الحرف المحاط بالأخضر هو الإجابة الصحيحة</div></div>`;
+}
+
+function printGraded(ex, list) {
+  if (!list.length) return alert('لا توجد نتائج للطباعة.');
+  const subj = (db.subjects.find(x => x.id === ex.subjectId) || {name: ''}).name;
+  const sheets = list.slice().sort((a, b) => String(a.section).localeCompare(String(b.section)) || a.name.localeCompare(b.name, 'ar')).map(r => gradedSheetHTML(ex, r, subj));
+  const pages = []; for (let i = 0; i < sheets.length; i += 2) pages.push(`<div class="pg">${sheets[i]}${sheets[i + 1] || ''}</div>`);
+  const w = window.open('', '_blank'); if (!w) return alert('اسمح للمتصفح بفتح النوافذ المنبثقة للطباعة.');
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>الأوراق المصححة – ${esc(ex.name)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Tajawal,Arial,sans-serif;color:#1d2a22;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg{width:210mm;height:297mm;page-break-after:always;overflow:hidden}.pg:last-child{page-break-after:auto}
+.gs-sheet{height:148.5mm;padding:7mm 10mm 5mm;display:flex;flex-direction:column;gap:2.2mm;border-bottom:.3mm dashed #aaa}
+.gh{display:flex;align-items:center;gap:4mm}.gh img{height:12mm}.gt{flex:1}.gt b{display:block;color:#0b4d1f;font-size:4.4mm}.gt span{font-size:3.3mm;color:#555}
+.gsc{width:20mm;height:20mm;border-radius:50%;border:1mm solid #c9a227;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b4d1f;color:#f6e39b}.gsc b{font-size:7mm;line-height:1}.gsc small{font-size:2.6mm}
+.gi{display:flex;flex-wrap:wrap;gap:2mm 6mm;font-size:3.4mm;background:#eef6f0;border-radius:2mm;padding:1.6mm 3mm}
+.gb{display:flex;gap:4mm;justify-content:center;flex:1}.gcol{display:flex;flex-direction:column;gap:.9mm}
+.gq{display:flex;align-items:center;gap:1.2mm}.gn{width:6mm;text-align:left;font-weight:800;font-size:3.2mm}
+.gq i{width:5mm;height:5mm;border-radius:50%;border:.3mm solid #999;display:grid;place-items:center;font-style:normal;font-size:2.7mm;color:#888}
+.gq i.ok{background:#1d9b3c;border-color:#1d9b3c;color:#fff;font-weight:800}.gq i.no{background:#d33;border-color:#d33;color:#fff;font-weight:800}.gq i.key{border:.7mm solid #1d9b3c;color:#1d9b3c;font-weight:800}
+.gw{font-size:3.3mm;background:#fff6e0;border-right:1mm solid #c9a227;padding:1.3mm 3mm;border-radius:1.5mm}
+.gsig{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4mm}.gsig div{height:15mm;border:.3mm solid #bbb;border-radius:2mm;position:relative;padding:1mm 2mm;text-align:center}
+.gsig small{display:block;text-align:right;font-size:2.8mm;color:#666}.gsig img{max-height:9mm;max-width:60%}.gsig em{position:absolute;bottom:.6mm;left:2mm;font-style:normal;font-size:2.6mm;color:#555}
+.gleg{font-size:2.6mm;color:#777;text-align:center}
+</style></head><body>${pages.join('')}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),500))<\/script></body></html>`);
+  w.document.close();
+}
+
 function resultsTab(ex, el, sec = '') {
   const rows = secRows(ex, sec).map(r => ({r, s: score(ex, r)})).sort((a, b) => b.s.total - a.s.total);
-  el.innerHTML = `<div class="row" style="margin-bottom:10px">${secSelect(ex, sec)}<small>${rows.length} طالبًا · درجة المقالي قابلة للتعديل مباشرة</small></div>
+  el.innerHTML = `<div class="row" style="margin-bottom:10px">${secSelect(ex, sec)}<small>${rows.length} طالبًا · درجة المقالي قابلة للتعديل مباشرة</small>
+  <button class="btn gold shine" id="prAll">🖨️ طباعة الأوراق المصححة${sec ? ` (${esc(sec)})` : ' (الكل)'}</button>${EDIT ? `<button class="btn light" id="sig">✍️ ${db.signature ? 'تغيير توقيعي' : 'إضافة توقيعي الإلكتروني'}</button>` : ''}</div>
   <div class="tbl"><table><tr><th>رقم الطالب</th><th>الاسم الرباعي</th><th>الشعبة</th><th>اختيار من متعدد</th><th>المقالي</th><th>المجموع</th><th>النسبة</th><th>الحالة</th><th>ولي الأمر</th></tr>
   ${rows.map(({r, s}) => `<tr><td>${esc(r.num)}</td><td><a href="#/st/${encodeURIComponent(r.num)}">${esc(r.name)}</a></td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
   <td><input class="ess" ${EDIT ? '' : 'disabled'} type="number" min="0" max="${ex.essayMax}" step="0.5" value="${s.essay}" data-n="${esc(r.num)}"></td><td><b>${s.total}</b> / ${s.max}</td><td>${Math.round(s.pct * 100)}%</td>
-  <td>${s.pct >= TOP ? '<span class="pill ok">متفوق</span>' : s.pct < PASS ? '<span class="pill bad">علاجي</span>' : s.pct < WEAK ? '<span class="pill warn">متابعة</span>' : ''}</td><td><button class="btn sm light card1" data-n="${esc(r.num)}" title="بطاقة نتيجة لولي الأمر">📤 بطاقة</button></td></tr>`).join('') || '<tr><td colspan="9">لا توجد نتائج بعد.</td></tr>'}</table></div>`;
+  <td>${s.pct >= TOP ? '<span class="pill ok">متفوق</span>' : s.pct < PASS ? '<span class="pill bad">علاجي</span>' : s.pct < WEAK ? '<span class="pill warn">متابعة</span>' : ''}</td><td><button class="btn sm light card1" data-n="${esc(r.num)}" title="بطاقة نتيجة لولي الأمر">📤 بطاقة</button> <button class="btn sm light pr1" data-n="${esc(r.num)}" title="طباعة الورقة المصححة">🖨️</button></td></tr>`).join('') || '<tr><td colspan="9">لا توجد نتائج بعد.</td></tr>'}</table></div>`;
   $('#sec').onchange = e => resultsTab(ex, el, e.target.value);
   el.querySelectorAll('.card1').forEach(b => b.onclick = () => parentCard(ex, ex.results.find(x => x.num === b.dataset.n)));
+  el.querySelectorAll('.pr1').forEach(b => b.onclick = () => printGraded(ex, [ex.results.find(x => x.num === b.dataset.n)]));
+  $('#prAll').onclick = () => printGraded(ex, rows.map(x => x.r));
+  const sg = $('#sig'); if (sg) sg.onclick = () => signaturePad(() => resultsTab(ex, el, sec));
   el.querySelectorAll('.ess').forEach(i => i.onchange = () => {
     const r = ex.results.find(x => x.num === i.dataset.n); r.essay = Math.max(0, Math.min(+i.value || 0, ex.essayMax)); save(); resultsTab(ex, el, sec);
   });

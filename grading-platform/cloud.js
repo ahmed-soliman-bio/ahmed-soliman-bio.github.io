@@ -34,7 +34,7 @@ window.addEventListener('offline', () => setSync('off'));
 window.addEventListener('online', () => setSync('ok'));
 
 function docsOf(d) {
-  const out = {'meta/main': {subjects: d.subjects, schedule: d.schedule || []}};
+  const out = {'meta/main': {subjects: d.subjects, schedule: d.schedule || [], signature: d.signature || ''}};
   Object.entries(d.rosters || {}).forEach(([k, v]) => out['rosters/' + k] = {list: v});
   d.exams.forEach(e => out['exams/' + e.id] = e);
   return out;
@@ -59,7 +59,7 @@ async function loadCloud() {
     if (!EDIT) return {subjects: [], rosters: {}, exams: []};
     const d = seed(); db = d; save(); return d;
   }
-  const d = {subjects: meta.data().subjects || [], schedule: meta.data().schedule || [], rosters: {}, exams: []};
+  const d = {subjects: meta.data().subjects || [], schedule: meta.data().schedule || [], signature: meta.data().signature || '', rosters: {}, exams: []};
   rosters.forEach(r => d.rosters[r.id] = r.data().list || []);
   exams.forEach(e => d.exams.push(e.data()));
   d.exams.sort((a, b) => String(a.date).localeCompare(String(b.date)));
