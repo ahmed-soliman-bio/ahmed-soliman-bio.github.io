@@ -320,7 +320,22 @@
       snOk = sn > 0 && bits[16] === par(sn, 10) && bits[17] === (1 ^ par(snHash, 6));
       if (!snOk) sn = 0;
     }
-    return {id, idOk, ans, unsure: qRes.map(r => r.unsure), markers: mk, pts, rad, sn, snHash, snOk, snSeen: bits.some(v => v)};
+    return {id, idOk, ans, unsure: qRes.map(r => r.unsure), markers: mk, pts, rad, map, sn, snHash, snOk, snSeen: bits.some(v => v)};
+  }
+
+  // قص خانة اسم الطالب وتعديل ميلها (لقراءتها بالذكاء الاصطناعي أو عرضها للمعلم)
+  function nameCrop(d, w, h, map, ex) {
+    const R = ex.half ? [16, 19.5, 194, 31.5] : [76, 39, 194, 56], k = 5;
+    const W = Math.round((R[2] - R[0]) * k), H = Math.round((R[3] - R[1]) * k);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), o = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const [sx, sy] = map(R[0] + x / k, R[1] + y / k), xi = Math.round(sx), yi = Math.round(sy), j = (y * W + x) * 4;
+      if (xi < 0 || yi < 0 || xi >= w || yi >= h) { o.data[j] = o.data[j + 1] = o.data[j + 2] = 255; o.data[j + 3] = 255; continue; }
+      const i = (yi * w + xi) * 4; o.data[j] = d[i]; o.data[j + 1] = d[i + 1]; o.data[j + 2] = d[i + 2]; o.data[j + 3] = 255;
+    }
+    g.putImageData(o, 0, 0);
+    return c.toDataURL('image/jpeg', .6);
   }
 
   // قراءة من صورة (في المتصفح)
@@ -334,6 +349,7 @@
     for (let i = 0; i < w * h; i++) g[i] = (d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114) | 0;
     const res = readGray(g, w, h, ex);
     res.canvas = c; res.w = w; res.h = h;
+    if (!res.error) try { res.nameCrop = nameCrop(d, w, h, res.map, ex); } catch (_) {}
     return res;
   }
 

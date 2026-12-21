@@ -198,6 +198,7 @@ const TOOLS = [
   ['📤', 'بطاقة ولي الأمر', 'صورة نتيجة الطالب للواتساب', false, () => pickExam('بطاقات أولياء الأمور', e => location.hash = `#/e/${e.id}/results`)],
   ['📅', 'جدول الاختبارات', 'المواعيد والعدّ التنازلي', 'owner', schedEditor],
   ['👥', 'المشرفون والصلاحيات', 'حسابات مشرفي الأقسام', 'owner', () => location.hash = '#/users'],
+  ['🤖', 'قراءة الأسماء', 'قراءة اسم الطالب المكتوب بخط اليد', 'owner', () => aiKeyEditor()],
 ];
 const toolOK = t => t[3] === 'owner' ? ROLE === 'owner' : EDIT || !t[3];
 function home() {
@@ -473,6 +474,9 @@ function gradeTab(ex, el) {
   <div class="gcard big" id="g3"><h3>✅ تصحيح أوراق الطلاب</h3>
     <label class="drop" id="drop"><input type="file" id="batch" accept="image/*,application/pdf" multiple hidden>
       <div class="gico bounce">📥</div><b>اسحب الأوراق هنا أو اضغط للاختيار</b><small>صور أو ملف PDF فيه كل الأوراق (كل صفحة = ورقة طالب)</small><div class="chips" id="chips"></div></label>
+    <div class="gmode">${[['all', '⚡ تصحيح كلي', 'كل الأوراق مرة واحدة، والنتيجة فورًا'], ['one', '🔍 تصحيح فردي', 'ورقة ورقة مع المراجعة']].map(([k, t, d]) => `<button data-m="${k}" class="${(localStorage.getItem('gmode') || 'all') === k ? 'on' : ''}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+    <p class="mut" style="font-size:13px;margin:4px 0 8px">${db.aiKey ? `🤖 قراءة أسماء الطلاب المكتوبة بخط اليد: <b>مفعّلة</b>${rosterOf(ex).length ? ' · مع المطابقة من كشف الطلاب' : ' · ارفع كشف الطلاب لدقة أعلى'}` : ROLE === 'owner' ? '🤖 قراءة الأسماء بالذكاء الاصطناعي غير مفعّلة. <a href="#" id="aiOn">فعّلها</a>' : ''}</p>
+    ${ex.results.some(r => r.pending) ? `<div class="note warn">🟠 ${ex.results.filter(r => r.pending).length} ورقة اسمها يحتاج تأكيد. <button class="btn sm gold" id="nmBtn0">✍️ تأكيد الأسماء</button></div>` : ''}
     <div class="row gact"><button class="btn gold big shine" id="go" disabled>✔ صحّح الآن</button><button class="btn light" id="cam">📷 صوّر ورقة بالكاميرا</button></div>
     <div class="gprog" id="gprog" hidden><i></i><span></span></div>
     <p class="mut" style="font-size:13px">السؤال المظلل بأكثر من خيار أو غير الواضح يُعلَّم «مراجعة» ولا يُخمَّن، وتختار أنت الإجابة بنظرة على الصورة. الورقة المقلوبة تُقرأ صحيحة تلقائيًا.</p><div id="snn">${snNote(ex)}</div></div>
@@ -518,18 +522,19 @@ function gradeTab(ex, el) {
   };
 
   // بطاقة مراجعة ورقة واحدة
-  const review = (src, res, next, lbl) => {
+  const review = (src, res, next, lbl, pre) => {
     const ans = res.ans.slice();
-    let st = (res.idOk && res.id ? findStudent(ex, res.id) : null) || snStudent(ex, res.sn);
+    let st = (pre && pre.st) || (res.idOk && res.id ? findStudent(ex, res.id) : null) || snStudent(ex, res.sn);
+    const aiRead = pre && !pre.st && pre.ai && pre.ai.read;
     const dupSn = res.sn && ex.results.find(r => r.sn === res.sn);
     const draw = () => {
       const rec = {ans}, sc = score(ex, rec), flagged = ans.map((a, i) => a === -2 ? i : -1).filter(i => i >= 0);
       const roster = rosterOf(ex), done = new Set(ex.results.map(r => String(r.num)));
       out.innerHTML = `<div class="card rcard">${lbl ? `<div class="rhead">📝 ${lbl}</div>` : ''}${res.sn ? `<div class="pill" style="margin-bottom:6px">🔢 ورقة رقم ${res.sn}</div>` : res.snSeen ? '<div class="note warn">رقم الورقة غير واضح في الصورة.</div>' : ''}${dupSn ? `<div class="note bad">⚠️ الورقة رقم ${res.sn} صُحّحت قبل كده باسم <b>${esc(dupSn.name)}</b>. يبدو أنها مصوّرة مرتين.</div>` : ''}<div class="scan"><img src="${overlay(ex, res, ans)}"><div class="badge">${sc.mcq} / ${ex.q * ex.mark}</div></div>
-      ${st ? `<h3>${esc(st.name)} <small>(${esc(st.num)} · ${esc(st.section)})</small></h3>`
+      ${st ? `<h3>${esc(st.name)} <small>(${esc(st.section)})</small>${pre && pre.byAI ? ` <span class="pill ok" title="قرأه الذكاء الاصطناعي">🤖 ${pre.byAI}%</span>` : ''}</h3>`
         : `<div class="note warn">${ex.half ? 'اقرأ اسم الطالب من أعلى الورقة في الصورة، ثم اختره من الكشف أو اكتبه:' : `${res.idOk ? `الرقم المظلل <b>${esc(res.id)}</b> غير موجود في كشف الشعب.` : `رقم الطالب غير واضح (${esc(res.id)}).`} اختر الطالب:`}</div>
         ${roster.length ? `<select id="who"><option value="">— اختر الطالب من الكشف —</option>${roster.map(r => `<option value="${esc(r.num)}">${done.has(String(r.num)) ? '✔ ' : ''}${esc(r.name)} · ${esc(r.section)}</option>`).join('')}</select>` : ''}
-        <div class="row" style="gap:8px;margin-top:6px"><input id="tname" placeholder="${roster.length ? 'أو اكتب الاسم إن لم يكن في الكشف' : 'اكتب اسم الطالب'}" style="flex:3;min-width:180px"><input id="tsec" placeholder="الشعبة" value="${esc(ex.sections[0] || '')}" style="flex:1;min-width:80px"></div>`}
+        ${res.nameCrop ? `<img class="ncrop" src="${res.nameCrop}" alt="">` : ''}<div class="row" style="gap:8px;margin-top:6px"><input id="tname" value="${esc(aiRead || '')}" placeholder="${roster.length ? 'أو اكتب الاسم إن لم يكن في الكشف' : 'اكتب اسم الطالب'}" style="flex:3;min-width:180px"><input id="tsec" placeholder="الشعبة" value="${esc(ex.sections[0] || '')}" style="flex:1;min-width:80px"></div>`}
       <p>صحيح ${sc.correct} من ${ex.q}${flagged.length ? ` · <span class="pill warn">${flagged.length} سؤال للمراجعة</span>` : ''}</p>
       ${flagged.length ? `<div class="fix"><b>اختر إجابة كل سؤال للمراجعة كما تراه في الصورة:</b>${flagged.map(i => `<div class="krow"><span>${i + 1}</span>${L.slice(0, ex.opts).map((l, o) => `<button class="kb" data-q="${i}" data-o="${o}">${l}</button>`).join('')}<button class="kb x" data-q="${i}" data-o="-1">فارغ/ملغى</button></div>`).join('')}</div>` : ''}
       ${bubblesHTML(ex, ans)}
@@ -564,9 +569,14 @@ function gradeTab(ex, el) {
     out.innerHTML = '<div class="note">⏳ جاري قراءة الورقة…</div>';
     const res = await scanSheet(ex, src);
     if (res.error) { out.innerHTML = `<div class="card"><div class="note bad">${esc(res.error)}</div><img src="${src}" style="max-width:100%;max-height:40vh;border-radius:12px"><div class="row" style="margin-top:10px"><button class="btn" id="again">📷 إعادة التصوير</button></div></div>`; $('#again').onclick = () => $('#cam').click(); return; }
-    review(src, res);
+    const it = {res, st: (res.idOk && res.id ? findStudent(ex, res.id) : null) || snStudent(ex, res.sn)};
+    if (!it.st && db.aiKey) { out.innerHTML = '<div class="note">🤖 جاري قراءة اسم الطالب…</div>'; await aiResolve(ex, [it]); }
+    review(src, res, null, '', it);
   });
 
+  el.querySelectorAll('.gmode button').forEach(b => b.onclick = () => { localStorage.setItem('gmode', b.dataset.m); el.querySelectorAll('.gmode button').forEach(x => x.classList.toggle('on', x === b)); });
+  const aon = $('#aiOn'); if (aon) aon.onclick = e => { e.preventDefault(); aiKeyEditor(); };
+  const nb0 = $('#nmBtn0'); if (nb0) nb0.onclick = () => namesScreen(ex, () => gradeTab(ex, el));
   const prog = el.querySelector('#gprog'), chips = el.querySelector('#chips'), go = el.querySelector('#go'), drop = el.querySelector('#drop');
   const setProg = (t, f) => { prog.hidden = false; prog.querySelector('span').textContent = t; prog.querySelector('i').style.width = Math.round(f * 100) + '%'; };
   const addFiles = list => {
@@ -581,34 +591,148 @@ function gradeTab(ex, el) {
   go.onclick = async () => {
     const raw = pending; pending = []; addFiles([]); if (!raw.length) return;
     go.disabled = true; out.innerHTML = '';
+    const mode = localStorage.getItem('gmode') || 'all';
     let files;
     try { files = await filesToPages(raw, m => setProg(m.replace('⏳ ', ''), 0)); }
     catch (_) { prog.hidden = true; out.innerHTML = '<div class="note bad">تعذّر فتح أحد الملفات.</div>'; return; }
-    const rows = [], before = ex.results.length;
+    const items = [], before = ex.results.length;
     for (let i = 0; i < files.length; i++) {
-      setProg(`جاري تصحيح الورقة ${i + 1} من ${files.length}…`, (i + 1) / files.length);
+      setProg(`جاري تصحيح الورقة ${i + 1} من ${files.length}…`, (i + 1) / files.length * .8);
       const src = files[i].src, res = await scanSheet(ex, src);
-      const st = res.error ? null : (res.idOk && res.id ? findStudent(ex, res.id) : null) || snStudent(ex, res.sn);
-      const dupSn = !res.error && res.sn && ex.results.find(r => r.sn === res.sn);
-      const dup = st && ex.results.some(r => String(r.num) === String(st.num));
-      if (dupSn) { rows.push({f: files[i].name, st: dupSn, sn: res.sn, why: 'ورقة مكررة', ok: false}); continue; }
-      if (!res.error && st && !dup && !res.ans.includes(-2)) {
-        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: res.ans, essay: 0, ...(res.sn ? {sn: res.sn} : {})});
-        rows.push({f: files[i].name, st, sn: res.sn, sc: score(ex, {ans: res.ans}), ok: true});
-      } else {
-        const why = res.wrong ? 'اختبار آخر' : res.error ? 'لم تُقرأ' : !st ? (ex.half ? 'اختيار الاسم' : 'رقم الطالب') : dup ? 'محفوظ سابقًا' : 'أسئلة للمراجعة';
-        rows.push({f: files[i].name, st, sn: res.sn, why, ok: false});
-        if (!res.error) queue.push({src, res});
-      }
+      items.push({f: files[i].name, src, res, st: res.error ? null : (res.idOk && res.id ? findStudent(ex, res.id) : null) || snStudent(ex, res.sn)});
     }
-    const summary = `<div class="card"><h3>تم تصحيح ${rows.filter(r => r.ok).length} من ${files.length} ورقة تلقائيًا</h3><div class="tbl"><table><tr><th>#</th><th>الملف</th><th>رقم الورقة</th><th>الطالب</th><th>الاختيار من متعدد</th><th>الحالة</th></tr>
-    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td><small>${esc(r.f)}</small></td><td>${r.sn || '—'}</td><td>${r.st ? esc(r.st.name) : '—'}</td><td>${r.ok ? `${r.sc.mcq} / ${ex.q * ex.mark}` : '—'}</td><td>${r.ok ? '<span class="pill ok">حُفظت</span>' : `<span class="pill warn">${r.why}</span>`}</td></tr>`).join('')}</table></div>
-    ${queue.length ? `<button class="btn gold" id="rv">مراجعة ${queue.length} ورقة الآن</button>` : ''} <a href="#/e/${ex.id}/results">عرض كل النتائج ←</a><p class="mut" style="font-size:13px">درجات المقالي تُدخل من تبويب النتائج.</p>${snNote(ex)}</div>`;
+    const aiErr = await aiResolve(ex, items, t => setProg(t, .9));
+    const rows = [];
+    let k = ex.results.filter(r => r.pending).length;
+    for (const it of items) {
+      const {res, st} = it, row = {f: it.f, st, sn: res.sn, ai: it.byAI};
+      rows.push(row);
+      if (res.error) { row.why = res.wrong ? 'اختبار آخر' : 'لم تُقرأ'; continue; }
+      const dupSn = res.sn && ex.results.find(r => r.sn === res.sn);
+      if (dupSn) { row.st = dupSn; row.why = 'ورقة مكررة'; continue; }
+      const dup = st && ex.results.some(r => String(r.num) === String(st.num));
+      const flags = res.ans.filter(a => a === -2).length;
+      if (st && !dup && (mode === 'all' || !flags)) {
+        upsert(ex, {num: st.num, name: st.name, section: st.section, ans: res.ans, essay: 0, ...(res.sn ? {sn: res.sn} : {}), ...(it.byAI ? {ai: it.byAI} : {})});
+        Object.assign(row, {ok: true, sc: score(ex, {ans: res.ans}), flags}); continue;
+      }
+      if (mode === 'all' && !st) { // تُحفظ الدرجة الآن، والاسم يُؤكَّد لاحقًا من شاشة الأسماء
+        k++; const tmp = {num: 'u' + uid(), name: `ورقة بدون اسم ${k}`, section: ex.sections[0] || 'بدون شعبة', ans: res.ans, essay: 0, pending: true, ...(res.nameCrop ? {crop: res.nameCrop} : {}), ...(it.ai && it.ai.read ? {aiRead: it.ai.read} : {}), ...(res.sn ? {sn: res.sn} : {})};
+        upsert(ex, tmp); Object.assign(row, {ok: true, pend: true, st: tmp, sc: score(ex, {ans: res.ans}), flags}); continue;
+      }
+      row.why = dup ? 'محفوظ سابقًا' : !st ? (ex.half ? 'اختيار الاسم' : 'رقم الطالب') : 'أسئلة للمراجعة';
+      queue.push({src, res, pre: it});
+    }
     prog.hidden = true;
+    const pend = ex.results.filter(r => r.pending).length;
+    const summary = `<div class="card"><h3>${mode === 'all' ? '⚡ ' : ''}تم تصحيح ${rows.filter(r => r.ok).length} من ${files.length} ورقة${rows.some(r => r.ai) ? ` · 🤖 ${rows.filter(r => r.ai).length} اسم قرأه الذكاء الاصطناعي` : ''}</h3>
+    ${aiErr ? `<div class="note warn">${esc(aiErr)}</div>` : ''}
+    ${pend ? `<div class="note warn">🟠 ${pend} ورقة اسمها يحتاج تأكيد. <button class="btn sm gold" id="nmBtn">✍️ تأكيد الأسماء</button></div>` : ''}
+    <div class="tbl"><table><tr><th>#</th><th>رقم الورقة</th><th>الطالب</th><th>الاختيار من متعدد</th><th>الحالة</th></tr>
+    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.sn || '—'}</td><td>${r.st ? esc(r.st.name) : '—'}${r.ai ? ` <span class="pill ok" title="قرأه الذكاء الاصطناعي بثقة ${r.ai}%">🤖</span>` : ''}</td><td>${r.ok ? `${r.sc.mcq} / ${ex.q * ex.mark}` : '—'}</td>
+    <td>${r.ok ? (r.pend ? '<span class="pill warn">🟠 الاسم يحتاج تأكيد</span>' : '<span class="pill ok">حُفظت</span>') + (r.flags ? ` <span class="pill warn">${r.flags} سؤال غير واضح</span>` : '') : `<span class="pill ${r.why === 'لم تُقرأ' || r.why === 'اختبار آخر' ? 'bad' : 'warn'}">${r.why}</span>`}</td></tr>`).join('')}</table></div>
+    ${queue.length ? `<button class="btn gold" id="rv">🔍 مراجعة ${queue.length} ورقة الآن</button>` : ''} <a class="btn light" href="#/e/${ex.id}/results">📋 عرض كل النتائج</a>${snNote(ex)}</div>`;
     const total = queue.length;
-    const nextQ = () => { const it = queue.shift(); if (!it) { out.innerHTML = `<div class="gcard big" style="text-align:center"><div style="font-size:46px">🎉</div><h3 style="justify-content:center">انتهى التصحيح: حُفظت ${ex.results.length - before} ورقة من ${files.length}</h3>${rows.some(r => r.why === 'ورقة مكررة' || r.why === 'اختبار آخر') ? `<p class="note warn">تم تجاهل ${rows.filter(r => r.why === 'ورقة مكررة').length} ورقة مكررة و${rows.filter(r => r.why === 'اختبار آخر').length} ورقة لاختبار آخر.</p>` : ''}${snNote(ex)}<a class="btn gold big shine" href="#/e/${ex.id}/results">📊 عرض النتائج</a></div>`; return; } review(it.src, it.res, nextQ, `ورقة ${total - queue.length} من ${total} للمراجعة`); };
-    if (queue.length) nextQ(); else out.innerHTML = summary;
+    const nextQ = () => { const it = queue.shift(); if (!it) { out.innerHTML = `<div class="gcard big" style="text-align:center"><div style="font-size:46px">🎉</div><h3 style="justify-content:center">انتهى التصحيح: حُفظت ${ex.results.length - before} ورقة من ${files.length}</h3>${snNote(ex)}<a class="btn gold big shine" href="#/e/${ex.id}/results">📊 عرض النتائج</a></div>`; return; } review(it.src, it.res, nextQ, `ورقة ${total - queue.length} من ${total} للمراجعة`, it.pre); };
+    if (queue.length && mode === 'one') return nextQ();
+    out.innerHTML = summary;
+    const rv = $('#rv'); if (rv) rv.onclick = nextQ;
+    const nb = $('#nmBtn'); if (nb) nb.onclick = () => namesScreen(ex, () => gradeTab(ex, el));
   };
+}
+
+/* ---------- قراءة اسم الطالب المكتوب بخط اليد (Gemini) ---------- */
+const AI_MODELS = ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
+async function aiCall(parts) {
+  if (!db.aiKey) throw new Error('nokey');
+  for (let round = 0; round < 3; round++) {
+    for (const m of AI_MODELS) {
+      let r;
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 60000);
+      try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(db.aiKey)}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: ac.signal,
+        body: JSON.stringify({contents: [{parts}], generationConfig: {responseMimeType: 'application/json', temperature: 0}})}); }
+      catch (e) { clearTimeout(tm); if (e.name === 'AbortError') continue; throw new Error('net'); }
+      clearTimeout(tm);
+      if (r.ok) { const j = await r.json(); const t = (((j.candidates || [])[0] || {}).content || {parts: []}).parts.map(p => p.text || '').join(''); try { return JSON.parse(t); } catch (_) { continue; } }
+      if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error('key');
+    }
+    await new Promise(ok => setTimeout(ok, 3000 * (round + 1)));
+  }
+  throw new Error('busy');
+}
+async function aiReadNames(list, roster, onProg) {
+  const names = roster.map(r => r.name);
+  const ask = `كل صورة فيها خانة «اسم الطالب الرباعي» في ورقة اختبار، والاسم مكتوب بخط اليد بالعربية. تجاهل الكلمات المطبوعة («اسم الطالب الرباعي»، «الشعبة»، «رقم الورقة») والأرقام.
+${names.length ? `كشف الطلاب (مرقّم من 0): ${JSON.stringify(names)}\nلكل صورة اختر رقم الطالب المطابق من الكشف (قد يكتب الطالب اسمه ناقصًا أو بخط سيئ؛ طابق بالاسم الأول واسم الأب والعائلة)، أو -1 إن لم يوجد مطابق مقنع.` : 'لا يوجد كشف، اقرأ الاسم كما هو.'}
+أعد JSON فقط: [{"i": رقم الصورة, "read": "الاسم كما هو مكتوب", "match": ${names.length ? 'رقم الطالب في الكشف أو -1' : '-1'}, "conf": نسبة ثقتك في المطابقة من 0 إلى 100}]`;
+  for (let i = 0; i < list.length; i += 8) {
+    const b = list.slice(i, i + 8); onProg && onProg(i, list.length);
+    const parts = [{text: ask}];
+    b.forEach((it, n) => { parts.push({text: `صورة ${n + 1}:`}); parts.push({inline_data: {mime_type: 'image/jpeg', data: it.crop.split(',')[1]}}); });
+    const out = await aiCall(parts);
+    (Array.isArray(out) ? out : []).forEach(o => { const it = b[(o.i | 0) - 1]; if (it) it.ai = {read: String(o.read || '').trim(), idx: Number.isInteger(+o.match) ? +o.match : -1, conf: +o.conf || 0}; });
+  }
+}
+const aiErrMsg = e => ({nokey: '', key: 'مفتاح الذكاء الاصطناعي غير صالح. حدّثه من أدوات المنصة ← 🤖 قراءة الأسماء.', net: 'لا يوجد إنترنت لقراءة الأسماء. الدرجات حُفظت، وأكّد الأسماء لاحقًا من «تأكيد الأسماء».', busy: 'خدمة قراءة الأسماء مشغولة الآن. الدرجات حُفظت، وأعد المحاولة من «تأكيد الأسماء».'})[e.message] ?? 'تعذّرت قراءة الأسماء.';
+// يحدد الطالب للأوراق بلا اسم معروف؛ يعيد رسالة خطأ إن فشل
+async function aiResolve(ex, items, setMsg) {
+  const need = items.filter(it => !it.st && !it.res.error && it.res.nameCrop);
+  if (!need.length || !db.aiKey) return '';
+  need.forEach(it => it.crop = it.res.nameCrop);
+  const roster = rosterOf(ex);
+  try { await aiReadNames(need, roster, (i, n) => setMsg && setMsg(`🤖 جاري قراءة أسماء الطلاب ${Math.min(i + 8, n)} من ${n}…`)); }
+  catch (e) { return aiErrMsg(e); }
+  const taken = new Set(ex.results.map(r => String(r.num))); items.forEach(it => it.st && taken.add(String(it.st.num)));
+  need.forEach(it => { const a = it.ai; if (!a) return;
+    if (roster.length) { const r = roster[a.idx]; if (r && a.conf >= 75 && !taken.has(String(r.num))) { it.st = {num: r.num, name: r.name, section: r.section}; it.byAI = a.conf; taken.add(String(r.num)); } }
+    else if (a.read && a.conf >= 80) { const same = ex.results.find(r => r.name === a.read); if (!same) { it.st = {num: 'h' + uid(), name: a.read, section: ex.sections[0] || 'بدون شعبة'}; it.byAI = a.conf; } }
+  });
+  return '';
+}
+/* شاشة تأكيد الأسماء: صورة الاسم من الورقة + خانة للاسم من الكشف */
+function namesScreen(ex, done) {
+  const P = () => ex.results.filter(r => r.pending), roster = rosterOf(ex);
+  const m = document.createElement('div'); m.className = 'modal';
+  const draw = (msg = '') => {
+    const list = P();
+    if (!list.length) { m.remove(); return done && done(); }
+    m.innerHTML = `<div class="card" style="max-width:760px"><h3>✍️ تأكيد أسماء الطلاب (${list.length})</h3>
+    <p class="mut">اكتب أول حرفين ويظهر الاسم من الكشف. اترك الخانة فارغة لتأجيلها.</p>${msg ? `<div class="note warn">${esc(msg)}</div>` : ''}
+    <datalist id="rl">${roster.map(r => `<option value="${esc(r.name)}">${esc(r.section)}</option>`).join('')}</datalist>
+    <div class="nlist">${list.map(r => `<div class="nrow">${r.crop ? `<img src="${r.crop}" alt="">` : '<div class="mut">لا توجد صورة للاسم</div>'}
+      <div class="row" style="gap:8px"><input list="rl" data-n="${esc(r.num)}" value="${esc(r.aiRead || '')}" placeholder="اسم الطالب"><small class="mut">${esc(r.name)} · ${score(ex, r).mcq} / ${ex.q * ex.mark}</small></div></div>`).join('')}</div>
+    <div class="row" style="margin-top:12px">${db.aiKey && list.some(r => r.crop) ? '<button class="btn light" id="nAi">🤖 اقرأها بالذكاء الاصطناعي</button>' : ''}<button class="btn gold" id="nOk">💾 حفظ الأسماء</button><button class="btn light" id="nCx">إغلاق</button></div></div>`;
+    m.querySelector('#nCx').onclick = () => { m.remove(); done && done(); };
+    const ai = m.querySelector('#nAi');
+    if (ai) ai.onclick = async () => {
+      ai.disabled = true; ai.textContent = '🤖 جاري القراءة…';
+      const items = P().filter(r => r.crop).map(r => ({r, crop: r.crop}));
+      try { await aiReadNames(items, roster); } catch (e) { return draw(aiErrMsg(e)); }
+      items.forEach(({r, ai}) => { if (!ai) return; const st = roster[ai.idx]; r.aiRead = st && ai.conf >= 50 ? st.name : ai.read; });
+      draw();
+    };
+    m.querySelector('#nOk').onclick = () => {
+      let bad = [];
+      m.querySelectorAll('input[data-n]').forEach(inp => {
+        const v = inp.value.trim(); if (!v) return;
+        const r = ex.results.find(x => x.num === inp.dataset.n); if (!r) return;
+        const st = roster.find(x => x.name === v) || ex.results.find(x => !x.pending && x.name === v);
+        const num = st ? st.num : 'h' + uid();
+        if (ex.results.some(x => x !== r && String(x.num) === String(num))) return bad.push(v);
+        Object.assign(r, {num, name: st ? st.name : v, section: st ? st.section : r.section}); delete r.pending; delete r.crop; delete r.aiRead;
+        if (r.sn) (ex.snMap ||= {})[r.sn] = {num: r.num, name: r.name, section: r.section};
+      });
+      save(); draw(bad.length ? `هؤلاء لهم نتيجة محفوظة بالفعل ولم يُكرروا: ${bad.join('، ')}` : '');
+    };
+  };
+  document.body.appendChild(m); draw();
+}
+/* مفتاح Gemini (للمدير) */
+function aiKeyEditor() {
+  const v = prompt('ألصق مفتاح Gemini API من aistudio.google.com/apikey\n(اتركه فارغًا لإيقاف قراءة الأسماء)', db.aiKey || ''); if (v === null) return;
+  db.aiKey = v.trim(); save();
+  if (!db.aiKey) return alert('تم إيقاف قراءة الأسماء بالذكاء الاصطناعي.');
+  aiCall([{text: 'أعد JSON فقط: {"ok":true}'}]).then(() => alert('✔ المفتاح يعمل. المنصة ستقرأ أسماء الطلاب تلقائيًا أثناء التصحيح.')).catch(e => alert(e.message === 'key' ? '✖ المفتاح غير صالح.' : '✔ تم الحفظ (الخدمة مشغولة الآن للتجربة، ستعمل أثناء التصحيح).'));
 }
 
 function secSelect(ex, cur) {
@@ -789,10 +913,11 @@ function resultsTab(ex, el, sec = '') {
   el.innerHTML = `<div class="row" style="margin-bottom:10px">${secSelect(ex, sec)}<small>${rows.length} طالبًا · درجة المقالي قابلة للتعديل مباشرة</small>
   <button class="btn gold shine" id="prAll">🖨️ طباعة الأوراق المصححة${sec ? ` (${esc(sec)})` : ' (الكل)'}</button>${EDIT ? `<button class="btn light" id="sig">✍️ ${db.signature ? 'تغيير توقيعي' : 'إضافة توقيعي الإلكتروني'}</button>` : ''}</div>
   <div class="tbl"><table><tr><th>رقم الطالب</th><th>الاسم الرباعي</th><th>الشعبة</th><th>اختيار من متعدد</th><th>المقالي</th><th>المجموع</th><th>النسبة</th><th>الحالة</th><th>ولي الأمر</th></tr>
-  ${rows.map(({r, s}) => `<tr><td>${esc(r.num)}</td><td><a href="#/st/${encodeURIComponent(r.num)}">${esc(r.name)}</a></td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
+  ${rows.map(({r, s}) => `<tr><td>${esc(r.num)}</td><td>${r.pending ? `<span class="pill warn">🟠 ${esc(r.name)}</span>` : `<a href="#/st/${encodeURIComponent(r.num)}">${esc(r.name)}</a>`}${r.ai ? ' <span title="قرأه الذكاء الاصطناعي">🤖</span>' : ''}</td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
   <td><input class="ess" ${EDIT ? '' : 'disabled'} type="number" min="0" max="${ex.essayMax}" step="0.5" value="${s.essay}" data-n="${esc(r.num)}"></td><td><b>${s.total}</b> / ${s.max}</td><td>${Math.round(s.pct * 100)}%</td>
   <td>${s.pct >= TOP ? '<span class="pill ok">متفوق</span>' : s.pct < PASS ? '<span class="pill bad">علاجي</span>' : s.pct < WEAK ? '<span class="pill warn">متابعة</span>' : ''}</td><td><button class="btn sm light card1" data-n="${esc(r.num)}" title="بطاقة نتيجة لولي الأمر">📤 بطاقة</button> <button class="btn sm light pr1" data-n="${esc(r.num)}" title="طباعة الورقة المصححة">🖨️</button></td></tr>`).join('') || '<tr><td colspan="9">لا توجد نتائج بعد.</td></tr>'}</table></div>`;
   $('#sec').onchange = e => resultsTab(ex, el, e.target.value);
+  if (EDIT && ex.results.some(r => r.pending)) { const d = document.createElement('div'); d.className = 'note warn'; d.innerHTML = `🟠 ${ex.results.filter(r => r.pending).length} ورقة اسمها يحتاج تأكيد. <button class="btn sm gold">✍️ تأكيد الأسماء</button>`; el.prepend(d); d.querySelector('button').onclick = () => namesScreen(ex, () => resultsTab(ex, el, sec)); }
   el.querySelectorAll('.card1').forEach(b => b.onclick = () => parentCard(ex, ex.results.find(x => x.num === b.dataset.n)));
   el.querySelectorAll('.pr1').forEach(b => b.onclick = () => printGraded(ex, [ex.results.find(x => x.num === b.dataset.n)]));
   $('#prAll').onclick = () => printGraded(ex, rows.map(x => x.r));
