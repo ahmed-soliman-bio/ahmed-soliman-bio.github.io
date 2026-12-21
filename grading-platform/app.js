@@ -716,19 +716,22 @@ function gradeTab(ex, el) {
 }
 
 /* ---------- قراءة اسم الطالب المكتوب بخط اليد (Gemini) ---------- */
-const AI_MODELS = ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
+const AI_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
+const aiBusy = {}; // نموذج مشغول: نتخطاه دقيقتين
 async function aiCall(parts) {
   if (!db.aiKey) throw new Error('nokey');
   for (let round = 0; round < 3; round++) {
     for (const m of AI_MODELS) {
+      if (round === 0 && aiBusy[m] > Date.now()) continue;
       let r;
-      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 60000);
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 45000);
       try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(db.aiKey)}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: ac.signal,
         body: JSON.stringify({contents: [{parts}], generationConfig: {responseMimeType: 'application/json', temperature: 0}})}); }
       catch (e) { clearTimeout(tm); if (e.name === 'AbortError') continue; throw new Error('net'); }
       clearTimeout(tm);
       if (r.ok) { const j = await r.json(); const t = (((j.candidates || [])[0] || {}).content || {parts: []}).parts.map(p => p.text || '').join(''); try { return JSON.parse(t); } catch (_) { continue; } }
       if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error('key');
+      aiBusy[m] = Date.now() + 120000;
     }
     await new Promise(ok => setTimeout(ok, 3000 * (round + 1)));
   }
@@ -775,15 +778,17 @@ function namesScreen(ex, done) {
     <datalist id="rl">${roster.map(r => `<option value="${esc(r.name)}">${esc(r.section)}</option>`).join('')}</datalist>
     <div class="nlist">${list.map(r => `<div class="nrow">${r.crop ? `<img src="${r.crop}" alt="">` : '<div class="mut">لا توجد صورة للاسم</div>'}
       <div class="row" style="gap:8px"><input list="rl" data-n="${esc(r.num)}" value="${esc(r.aiRead || '')}" placeholder="اسم الطالب"><small class="mut">${esc(r.name)} · ${score(ex, r).mcq} / ${ex.q * ex.mark}</small></div></div>`).join('')}</div>
-    <div class="row" style="margin-top:12px">${db.aiKey && list.some(r => r.crop) ? '<button class="btn light" id="nAi">🤖 اقرأها بالذكاء الاصطناعي</button>' : ''}<button class="btn gold" id="nOk">💾 حفظ الأسماء</button><button class="btn light" id="nCx">إغلاق</button></div></div>`;
+    ${!db.aiKey && list.some(r => r.crop) ? `<div class="note warn">🤖 قراءة الأسماء بالذكاء الاصطناعي غير مفعّلة بعد.${ROLE === 'owner' ? ' <button class="btn sm gold" id="nKey">فعّلها الآن</button>' : ' اطلب من مدير المنصة تفعيلها.'}</div>` : ''}
+    <div class="row" style="margin-top:12px">${db.aiKey && list.some(r => r.crop) ? `<button class="btn gold shine" id="nAi">🤖 اقرأ ${list.filter(r => r.crop).length} اسم بالذكاء الاصطناعي</button>` : ''}<button class="btn gold" id="nOk">💾 حفظ الأسماء</button><button class="btn light" id="nCx">إغلاق</button></div></div>`;
     m.querySelector('#nCx').onclick = () => { m.remove(); done && done(); };
+    const nk = m.querySelector('#nKey'); if (nk) nk.onclick = async () => { await aiKeyEditor(); draw(); };
     const ai = m.querySelector('#nAi');
     if (ai) ai.onclick = async () => {
       ai.disabled = true; ai.textContent = '🤖 جاري القراءة…';
       const items = P().filter(r => r.crop).map(r => ({r, crop: r.crop}));
-      try { await aiReadNames(items, roster); } catch (e) { return draw(aiErrMsg(e)); }
+      try { await aiReadNames(items, roster, (i, n) => ai.textContent = `🤖 جاري القراءة ${Math.min(i + 8, n)} من ${n}…`); } catch (e) { return draw(aiErrMsg(e)); }
       items.forEach(({r, ai}) => { if (!ai) return; const st = roster[ai.idx]; r.aiRead = st && ai.conf >= 50 ? st.name : ai.read; });
-      draw();
+      draw(`✔ تمت قراءة ${items.filter(x => x.ai && x.ai.read).length} اسم. راجعها ثم اضغط «حفظ الأسماء».${roster.length ? '' : ' (لا يوجد كشف طلاب لهذه المادة، فالأسماء مكتوبة كما قرأها)'}`);
     };
     m.querySelector('#nOk').onclick = () => {
       let bad = [];
@@ -802,11 +807,11 @@ function namesScreen(ex, done) {
   document.body.appendChild(m); draw();
 }
 /* مفتاح Gemini (للمدير) */
-function aiKeyEditor() {
+async function aiKeyEditor() {
   const v = prompt('ألصق مفتاح Gemini API من aistudio.google.com/apikey\n(اتركه فارغًا لإيقاف قراءة الأسماء)', db.aiKey || ''); if (v === null) return;
   db.aiKey = v.trim(); save();
   if (!db.aiKey) return alert('تم إيقاف قراءة الأسماء بالذكاء الاصطناعي.');
-  aiCall([{text: 'أعد JSON فقط: {"ok":true}'}]).then(() => alert('✔ المفتاح يعمل. المنصة ستقرأ أسماء الطلاب تلقائيًا أثناء التصحيح.')).catch(e => alert(e.message === 'key' ? '✖ المفتاح غير صالح.' : '✔ تم الحفظ (الخدمة مشغولة الآن للتجربة، ستعمل أثناء التصحيح).'));
+  return aiCall([{text: 'أعد JSON فقط: {"ok":true}'}]).then(() => alert('✔ المفتاح يعمل. المنصة ستقرأ أسماء الطلاب تلقائيًا أثناء التصحيح.')).catch(e => alert(e.message === 'key' ? '✖ المفتاح غير صالح.' : '✔ تم الحفظ (الخدمة مشغولة الآن للتجربة، ستعمل أثناء التصحيح).'));
 }
 
 function secSelect(ex, cur) {
@@ -858,7 +863,7 @@ function board() {
 
 /* تبويب الاعتماد والملاحظات */
 function reviewTab(ex, el) {
-  const notes = ex.notes || [], me = ROLE === 'owner' ? 'أ. أحمد سليمان' : (PROFILE && PROFILE.name) || 'مشرف';
+  const notes = ex.notes || [], me = ROLE === 'owner' ? 'أ. أحمد سليمان' : (PROFILE && (PROFILE.person || PROFILE.name)) || 'مشرف';
   const fmt = t => new Date(t).toLocaleString('ar-SA-u-ca-gregory-nu-latn', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
   el.innerHTML = `<div class="gcard big"><h3>${ex.approved ? `<span class="pill ok">✔ النتائج معتمدة</span> <small class="mut">اعتمدها ${esc(ex.approved.name)} · ${fmt(ex.approved.at)}</small>` : '<span class="pill warn">⏳ النتائج بانتظار الاعتماد</span>'}</h3>
   <p class="mut">بعد الاعتماد تظهر النتائج لحساب الإدارة.</p>
@@ -867,7 +872,11 @@ function reviewTab(ex, el) {
   ${notes.length ? notes.map((n, i) => `<div class="nt"><b>${esc(n.name)}</b> <small>${fmt(n.at)}</small><p>${esc(n.text)}</p>${EDIT && (ROLE === 'owner' || n.by === myEmail()) ? `<button class="btn sm light" data-del="${i}">حذف</button>` : ''}</div>`).join('') : '<p class="mut">لا توجد ملاحظات بعد.</p>'}
   ${EDIT ? `<textarea id="nt" placeholder="اكتب ملاحظة، مثل: السؤال 7 يحتاج مراجعة في الصياغة"></textarea><button class="btn" id="addN" style="margin-top:8px">➕ إضافة الملاحظة</button>` : ''}</div>`;
   if (!EDIT) return;
-  $('#apv').onclick = () => { ex.approved = ex.approved ? null : {by: myEmail(), name: me, at: Date.now()}; save(); reviewTab(ex, el); };
+  $('#apv').onclick = () => {
+    if (ex.approved) { if (confirm('إلغاء اعتماد النتائج؟')) { ex.approved = null; save(); reviewTab(ex, el); } return; }
+    signaturePad(null, {title: '✍️ توقيع اعتماد النتائج', hint: 'وقّع مرة واحدة بقلم الآيباد أو بإصبعك، ويُطبع توقيعك في خانة «الاعتماد» على كل أوراق هذا الاختبار.', ok: '✔ اعتماد وتوقيع',
+      save: sig => { ex.approved = {by: myEmail(), name: me, at: Date.now(), sig}; save(); reviewTab(ex, el); }});
+  };
   $('#addN').onclick = () => { const t = $('#nt').value.trim(); if (!t) return; (ex.notes = notes).push({by: myEmail(), name: me, text: t, at: Date.now()}); save(); reviewTab(ex, el); };
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { notes.splice(+b.dataset.del, 1); ex.notes = notes; save(); reviewTab(ex, el); });
 }
@@ -913,12 +922,12 @@ function usersPage() {
 }
 
 /* ---------- الورقة المصححة للطباعة + التوقيع الإلكتروني ---------- */
-function signaturePad(done) {
+function signaturePad(done, opt = {}) {
   const m = document.createElement('div'); m.className = 'modal';
-  m.innerHTML = `<div class="card"><h3>✍️ توقيعك الإلكتروني</h3><p class="mut">وقّع بالماوس أو بإصبعك أو بقلم الآيباد. يُحفظ مرة واحدة ويظهر على كل الأوراق المصححة.</p>
+  m.innerHTML = `<div class="card"><h3>${opt.title || '✍️ توقيعك الإلكتروني'}</h3><p class="mut">${opt.hint || 'وقّع بالماوس أو بإصبعك أو بقلم الآيباد. يُحفظ مرة واحدة ويظهر على كل الأوراق المصححة.'}</p>
   <canvas id="sp" width="600" height="220" style="width:100%;max-width:600px;aspect-ratio:600/220;border:2px dashed var(--gold);border-radius:14px;background:#fff;touch-action:none;cursor:crosshair"></canvas>
-  ${db.signature ? `<p class="mut" style="font-size:13px">التوقيع الحالي: <img src="${db.signature}" style="height:40px;vertical-align:middle"></p>` : ''}
-  <div class="row" style="margin-top:10px"><button class="btn" id="ok">💾 حفظ التوقيع</button><button class="btn light" id="clr">مسح</button>${db.signature ? '<button class="btn light" id="del">حذف التوقيع</button>' : ''}<button class="btn light" id="cx">إلغاء</button></div></div>`;
+  ${!opt.save && db.signature ? `<p class="mut" style="font-size:13px">التوقيع الحالي: <img src="${db.signature}" style="height:40px;vertical-align:middle"></p>` : ''}
+  <div class="row" style="margin-top:10px"><button class="btn" id="ok">${opt.ok || '💾 حفظ التوقيع'}</button><button class="btn light" id="clr">مسح</button>${!opt.save && db.signature ? '<button class="btn light" id="del">حذف التوقيع</button>' : ''}<button class="btn light" id="cx">إلغاء</button></div></div>`;
   document.body.appendChild(m);
   const c = m.querySelector('#sp'), g = c.getContext('2d'); let drawing = false, any = false;
   g.lineWidth = 3.2; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#0a2a6b';
@@ -936,7 +945,9 @@ function signaturePad(done) {
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const t = document.createElement('canvas'); t.width = x1 - x0 + 12; t.height = y1 - y0 + 12;
     t.getContext('2d').drawImage(c, x0 - 6, y0 - 6, t.width, t.height, 0, 0, t.width, t.height);
-    db.signature = t.toDataURL('image/png'); save(); m.remove(); done && done();
+    const url = t.toDataURL('image/png'); m.remove();
+    if (opt.save) return opt.save(url);
+    db.signature = url; save(); done && done();
   };
 }
 
@@ -952,7 +963,7 @@ function gradedSheetHTML(ex, r, subj) {
   <div class="gi"><span>الطالب: <b>${esc(r.name)}</b></span><span>الشعبة: <b>${esc(r.section)}</b></span><span>صحيح: <b>${s.correct}</b> من ${ex.q}</span>${ex.essayMax ? `<span>المقالي: <b>${s.essay}</b> / ${ex.essayMax}</span>` : ''}<span>النسبة: <b>${Math.round(s.pct * 100)}%</b></span></div>
   <div class="gb">${body}</div>
   <div class="gw">${wrong.length ? `أسئلة الخطأ: <b>${wrong.join('، ')}</b>` : '🌟 إجابات صحيحة بالكامل، ما شاء الله'}</div>
-  <div class="gsig"><div><small>توقيع المعلم</small>${db.signature ? `<img src="${db.signature}">` : ''}<em>أ. أحمد سليمان</em></div><div><small>الختم</small></div><div><small>توقيع ولي الأمر</small></div></div>
+  <div class="gsig"><div><small>اعتماد مشرف المادة</small>${ex.approved && ex.approved.sig ? `<img src="${ex.approved.sig}">` : ''}${ex.approved ? `<em>${esc(ex.approved.name)}</em>` : ''}</div></div>
   <div class="gleg">✔ إجابة صحيحة · ✗ إجابة الطالب الخاطئة · الحرف المحاط بالأخضر هو الإجابة الصحيحة</div></div>`;
 }
 
@@ -975,7 +986,7 @@ function printGraded(ex, list) {
 .gq i{width:5mm;height:5mm;border-radius:50%;border:.3mm solid #999;display:grid;place-items:center;font-style:normal;font-size:2.7mm;color:#888}
 .gq i.ok{background:#1d9b3c;border-color:#1d9b3c;color:#fff;font-weight:800}.gq i.no{background:#d33;border-color:#d33;color:#fff;font-weight:800}.gq i.key{border:.7mm solid #1d9b3c;color:#1d9b3c;font-weight:800}
 .gw{font-size:3.3mm;background:#fff6e0;border-right:1mm solid #c9a227;padding:1.3mm 3mm;border-radius:1.5mm}
-.gsig{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4mm}.gsig div{height:15mm;border:.3mm solid #bbb;border-radius:2mm;position:relative;padding:1mm 2mm;text-align:center}
+.gsig{display:grid;grid-template-columns:70mm;justify-content:start;gap:4mm}.gsig div{height:18mm!important;display:flex;flex-direction:column;align-items:center}.gsig small{align-self:stretch}.gsig img{max-height:9mm!important;flex:1;object-fit:contain}.gsig em{position:static!important;font-size:2.8mm!important}.gsig div{height:15mm;border:.3mm solid #bbb;border-radius:2mm;position:relative;padding:1mm 2mm;text-align:center}
 .gsig small{display:block;text-align:right;font-size:2.8mm;color:#666}.gsig img{max-height:9mm;max-width:60%}.gsig em{position:absolute;bottom:.6mm;left:2mm;font-style:normal;font-size:2.6mm;color:#555}
 .gleg{font-size:2.6mm;color:#777;text-align:center}
 </style></head><body>${pages.join('')}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),500))<\/script></body></html>`);
@@ -985,7 +996,7 @@ function printGraded(ex, list) {
 function resultsTab(ex, el, sec = '') {
   const rows = secRows(ex, sec).map(r => ({r, s: score(ex, r)})).sort((a, b) => b.s.total - a.s.total);
   el.innerHTML = `<div class="row" style="margin-bottom:10px">${secSelect(ex, sec)}<small>${rows.length} طالبًا · درجة المقالي قابلة للتعديل مباشرة</small>
-  <button class="btn gold shine" id="prAll">🖨️ طباعة الأوراق المصححة${sec ? ` (${esc(sec)})` : ' (الكل)'}</button>${EDIT ? `<button class="btn light" id="sig">✍️ ${db.signature ? 'تغيير توقيعي' : 'إضافة توقيعي الإلكتروني'}</button>` : ''}</div>
+  <button class="btn gold shine" id="prAll">🖨️ طباعة الأوراق المصححة${sec ? ` (${esc(sec)})` : ' (الكل)'}</button></div>
   <div class="tbl"><table><tr><th>رقم الطالب</th><th>الاسم الرباعي</th><th>الشعبة</th><th>اختيار من متعدد</th><th>المقالي</th><th>المجموع</th><th>النسبة</th><th>الحالة</th><th>ولي الأمر</th></tr>
   ${rows.map(({r, s}) => `<tr><td>${esc(r.num)}</td><td>${r.pending ? `<span class="pill warn">🟠 ${esc(r.name)}</span>` : `<a href="#/st/${encodeURIComponent(r.num)}">${esc(r.name)}</a>`}${r.ai ? ' <span title="قرأه الذكاء الاصطناعي">🤖</span>' : ''}</td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
   <td><input class="ess" ${EDIT ? '' : 'disabled'} type="number" min="0" max="${ex.essayMax}" step="0.5" value="${s.essay}" data-n="${esc(r.num)}"></td><td><b>${s.total}</b> / ${s.max}</td><td>${Math.round(s.pct * 100)}%</td>
@@ -994,7 +1005,7 @@ function resultsTab(ex, el, sec = '') {
   if (EDIT && ex.results.some(r => r.pending)) { const d = document.createElement('div'); d.className = 'note warn'; d.innerHTML = `🟠 ${ex.results.filter(r => r.pending).length} ورقة اسمها يحتاج تأكيد. <button class="btn sm gold">✍️ تأكيد الأسماء</button>`; el.prepend(d); d.querySelector('button').onclick = () => namesScreen(ex, () => resultsTab(ex, el, sec)); }
   el.querySelectorAll('.card1').forEach(b => b.onclick = () => parentCard(ex, ex.results.find(x => x.num === b.dataset.n)));
   el.querySelectorAll('.pr1').forEach(b => b.onclick = () => printGraded(ex, [ex.results.find(x => x.num === b.dataset.n)]));
-  $('#prAll').onclick = () => printGraded(ex, rows.map(x => x.r));
+  $('#prAll').onclick = () => { if (!ex.approved && !confirm('النتائج لم تُعتمد بعد، فستُطبع خانة «اعتماد مشرف المادة» فارغة.\nللاعتماد بالتوقيع: تبويب «الاعتماد والملاحظات».\nطباعة الآن؟')) return; printGraded(ex, rows.map(x => x.r)); };
   const sg = $('#sig'); if (sg) sg.onclick = () => signaturePad(() => resultsTab(ex, el, sec));
   el.querySelectorAll('.ess').forEach(i => i.onchange = () => {
     const r = ex.results.find(x => x.num === i.dataset.n); r.essay = Math.max(0, Math.min(+i.value || 0, ex.essayMax)); save(); resultsTab(ex, el, sec);
