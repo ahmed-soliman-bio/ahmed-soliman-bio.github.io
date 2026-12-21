@@ -452,3 +452,22 @@ table.cmp td,table.cmp th{text-align:center}table.cmp td:first-child{text-align:
 .subsum{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:14px}
 .ssc{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px}
 .ssc>div:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}.ssc small{color:#6b7a70;font-size:12px}.ssc small.up{color:#1F6B3A;font-weight:700}.ssc small.dn{color:#c0392b;font-weight:700}
+/* الشريط العلوي (التصميم ب): الشعار والمستخدم فوق، والأقسام في شريط أخضر غامق تحته */
+header.top{flex-wrap:wrap;padding:10px 28px 0;gap:0 16px;box-shadow:0 8px 22px rgba(6,53,26,.25)}
+header.top .brand img{height:50px}header.top .brand h1{font-size:20px}
+header.top #userbar{margin-inline-start:auto}
+#dbar{flex-basis:100%;order:9;margin:10px -28px 0;background:#0a3d1e;border-top:1px solid rgba(255,255,255,.08)}
+#dbar #hdepts{display:block;flex:none;order:0}
+#dbar .dseg{background:none;padding:0 12px;gap:2px;justify-content:center;border-radius:0;max-width:none}
+#dbar .dpill{display:flex;align-items:center;gap:8px;padding:12px 20px;border-radius:0;background:none;color:#d8e9dc;font-size:15.5px;font-weight:700;border:0;border-bottom:4px solid transparent;min-height:0;box-shadow:none}
+#dbar .dpill i{font-style:normal;font-size:19px}
+#dbar .dpill b{background:rgba(255,255,255,.15);color:#fff;font-size:12px;min-width:20px;line-height:20px;border-radius:10px;padding:0 6px}
+#dbar .dpill:hover{background:rgba(255,255,255,.06);transform:none;box-shadow:none}
+#dbar .dpill.on{color:#fff;border-bottom-color:#c9a227;background:rgba(255,255,255,.08);box-shadow:none}
+#dbar .dpill.on b{background:#c9a227;color:#1d2b12}
+#dbar:empty,#dbar:has(#hdepts:empty){display:none}
+.tabs{top:138px}
+@media(max-width:900px){header.top{padding:8px 12px 0}#dbar{margin:8px -12px 0}#dbar .dseg{justify-content:flex-start;overflow-x:auto}#dbar .dpill{padding:11px 15px;font-size:14.5px}.tabs{top:138px}}
+@media(max-width:600px){header.top .brand img{height:36px}#dbar .dpill{padding:10px 12px;font-size:14px;gap:6px}#dbar .dpill i{font-size:17px}.tabs{top:116px}}
+html,body{overflow-x:clip}
+@media(max-width:600px){header.top .brand h1{font-size:14px}header.top .brand img{height:32px}header.top .brand{gap:6px}}
