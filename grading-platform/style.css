@@ -471,3 +471,6 @@ header.top #userbar{margin-inline-start:auto}
 @media(max-width:600px){header.top .brand img{height:36px}#dbar .dpill{padding:10px 12px;font-size:14px;gap:6px}#dbar .dpill i{font-size:17px}.tabs{top:116px}}
 html,body{overflow-x:clip}
 @media(max-width:600px){header.top .brand h1{font-size:14px}header.top .brand img{height:32px}header.top .brand{gap:6px}}
+.qsetup{background:#fff8e1;border:2px solid #e8c65a;border-radius:18px;padding:16px 18px;margin:14px 0}.qsetup h2{margin:0 0 10px;font-size:19px;color:#6d5200}
+.qs{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border-radius:14px;padding:10px 12px;margin-top:8px}.qs>span{width:34px;height:34px;border-radius:50%;background:#c9a227;color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px;flex:none}
+.qs>div{flex:1;min-width:180px}.qs b{display:block}.qs small{color:#6b7a70}.qs input{flex:1;min-width:200px;max-width:340px}.qs.done>span{background:#1F6B3A}.qs.done small{color:#1F6B3A;font-weight:700}

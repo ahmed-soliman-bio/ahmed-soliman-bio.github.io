@@ -212,6 +212,9 @@ function home() {
   <p>صوّر ورقة الطالب، والمنصة تصحح وتحلل وتستخرج النتائج في ثوانٍ</p><span class="motto">شعارنا: لنتقن فن الحياة</span></div></section>
   <section class="sched2 reveal"><div class="s2h"><span class="s2i">📅</span><div><h2>جدول الاختبارات النهائية · المواد العلمية</h2><small>الفصل الدراسي الأول – 1448هـ / 2026–2027م</small></div>${ROLE === 'owner' ? '<button class="btn sm light" id="editSched">✏️ تعديل الجدول</button>' : ''}</div>
   ${schedHTML()}</section>
+  ${ROLE === 'owner' && (!db.aiKey || !(db.students || []).length) ? `<section class="qsetup reveal"><h2>⚙️ خطوتين لتجهيز المنصة</h2>
+    <div class="qs ${(db.students || []).length ? 'done' : ''}"><span>1</span><div><b>كشف الطلاب</b><small>${(db.students || []).length ? `✔ تم (${db.students.length} طالب)` : 'اضغط الزر واختر ملف «سجل الطلاب الموحد 1448»'}</small></div>${(db.students || []).length ? '' : '<label class="btn gold">📥 اختر الملف<input type="file" id="qsF" accept=".xlsx,.xls" hidden></label>'}</div>
+    <div class="qs ${db.aiKey ? 'done' : ''}"><span>2</span><div><b>مفتاح قراءة الأسماء</b><small>${db.aiKey ? '✔ تم' : 'الصق المفتاح اللي يبدأ بـ AQ. واضغط حفظ'}</small></div>${db.aiKey ? '' : '<input id="qsK" dir="ltr" placeholder="AQ.…"><button class="btn gold" id="qsS">💾 حفظ</button>'}</div></section>` : ''}
   ${deptHero()}<div id="board"></div>
   <div class="sec-title"><h2>${CUR_DEPT !== 'all' ? 'مواد ' + deptName(CUR_DEPT) : ROLE === 'sup' ? 'مواد قسمي' : 'المواد الدراسية'}</h2></div>
   ${viewDepts().map(dp => { const subs = db.subjects.filter(x => (x.dept || 'oth') === dp); const D = DEPTS.find(d => d.id === dp);
@@ -236,6 +239,8 @@ function home() {
   app.querySelectorAll('.tool').forEach(b => b.onclick = () => TOOLS[+b.dataset.t][4]());
   app.querySelectorAll('.addSubj').forEach(b => b.onclick = () => subjectEditor(null, b.dataset.d));
   const aa = $('#addSubjAny'); if (aa) aa.onclick = () => subjectEditor(null, 'math');
+  const qf = $('#qsF'); if (qf) qf.onchange = async e => { await importStudents([...e.target.files]); location.hash = '#/'; home(); };
+  const qs = $('#qsS'); if (qs) qs.onclick = () => { const v = $('#qsK').value.trim(); if (!/^(AQ\.|AIza)/.test(v)) return alert('الصق المفتاح كامل (يبدأ بـ AQ.)'); db.aiKey = v; save(); home(); alert('✔ تم حفظ المفتاح.'); };
 }
 
 function subjectPage(id) {
