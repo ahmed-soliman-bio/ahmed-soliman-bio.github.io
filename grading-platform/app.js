@@ -750,7 +750,7 @@ ${names.length ? `كشف الطلاب (مرقّم من 0): ${JSON.stringify(name
     (Array.isArray(out) ? out : []).forEach(o => { const it = b[(o.i | 0) - 1]; if (it) it.ai = {read: String(o.read || '').trim(), idx: Number.isInteger(+o.match) ? +o.match : -1, conf: +o.conf || 0}; });
   }
 }
-const aiErrMsg = e => ({nokey: '', key: 'مفتاح الذكاء الاصطناعي غير صالح. حدّثه من أدوات المنصة ← 🤖 قراءة الأسماء.', net: 'لا يوجد إنترنت لقراءة الأسماء. الدرجات حُفظت، وأكّد الأسماء لاحقًا من «تأكيد الأسماء».', busy: 'خدمة قراءة الأسماء مشغولة الآن. الدرجات حُفظت، وأعد المحاولة من «تأكيد الأسماء».'})[e.message] ?? 'تعذّرت قراءة الأسماء.';
+const aiErrMsg = e => ({nokey: '', key: 'مفتاح Gemini غير صالح. تأكد أنك نسخته كاملًا.', net: 'لا يوجد إنترنت لقراءة الأسماء. الدرجات حُفظت، وأكّد الأسماء لاحقًا من «تأكيد الأسماء».', busy: 'خدمة قراءة الأسماء مشغولة الآن. الدرجات حُفظت، وأعد المحاولة من «تأكيد الأسماء».'})[e.message] ?? 'تعذّرت قراءة الأسماء.';
 // يحدد الطالب للأوراق بلا اسم معروف؛ يعيد رسالة خطأ إن فشل
 async function aiResolve(ex, items, setMsg) {
   const need = items.filter(it => !it.st && !it.res.error && it.res.nameCrop);
@@ -762,7 +762,7 @@ async function aiResolve(ex, items, setMsg) {
   const taken = new Set(ex.results.map(r => String(r.num))); items.forEach(it => it.st && taken.add(String(it.st.num)));
   need.forEach(it => { const a = it.ai; if (!a) return;
     if (roster.length) { const r = roster[a.idx]; if (r && a.conf >= 75 && !taken.has(String(r.num))) { it.st = {num: r.num, name: r.name, section: r.section}; it.byAI = a.conf; taken.add(String(r.num)); } }
-    else if (a.read && a.conf >= 80) { const same = ex.results.find(r => r.name === a.read); if (!same) { it.st = {num: 'h' + uid(), name: a.read, section: ex.sections[0] || 'بدون شعبة'}; it.byAI = a.conf; } }
+    else if (a.read && a.conf >= 60) { const same = ex.results.find(r => r.name === a.read); if (!same) { it.st = {num: 'h' + uid(), name: a.read, section: ex.sections[0] || 'بدون شعبة'}; it.byAI = a.conf; } }
   });
   return '';
 }
@@ -805,6 +805,22 @@ function namesScreen(ex, done, only) {
     };
   };
   document.body.appendChild(m); draw();
+}
+/* كتابة أسماء الأوراق بلا اسم تلقائيًا من صورة الاسم */
+async function autoNames(ex, onProg) {
+  const roster = rosterOf(ex), items = ex.results.filter(r => r.pending && r.crop).map(r => ({r, crop: r.crop}));
+  if (!items.length) return '';
+  try { await aiReadNames(items, roster, (i, n) => onProg && onProg(`🤖 جاري الكتابة ${Math.min(i + 8, n)} من ${n}…`)); }
+  catch (e) { if (e.message === 'key') { db.aiKey = ''; save(); } return aiErrMsg(e); }
+  const taken = new Set(ex.results.filter(r => !r.pending).map(r => String(r.num))); let n = 0;
+  items.forEach(({r, ai}) => { if (!ai) return;
+    const st = roster.length ? roster[ai.idx] : null;
+    if (st && ai.conf >= 50 && !taken.has(String(st.num))) { Object.assign(r, {num: st.num, name: st.name, section: st.section}); taken.add(String(st.num)); }
+    else if (!roster.length && ai.read) r.name = ai.read; else { r.aiRead = ai.read; return; }
+    r.ai = ai.conf; delete r.pending; delete r.aiRead; if (r.sn) (ex.snMap ||= {})[r.sn] = {num: r.num, name: r.name, section: r.section}; n++; });
+  save();
+  const left = ex.results.filter(r => r.pending).length;
+  return left ? `✔ كُتب ${n} اسم. ${left} ورقة اسمها غير مقروء، اكتبه من زر ✏️.` : '';
 }
 /* كشف الدرجات للطباعة: الاسم بخط الطالب + الاسم المكتوب + الدرجة */
 function marksList(ex, list, sec) {
@@ -1024,7 +1040,17 @@ function resultsTab(ex, el, sec = '') {
   <td><input class="ess" ${EDIT ? '' : 'disabled'} type="number" min="0" max="${ex.essayMax}" step="0.5" value="${s.essay}" data-n="${esc(r.num)}"></td><td><b>${s.total}</b> / ${s.max}</td><td>${Math.round(s.pct * 100)}%</td>
   <td>${s.pct >= TOP ? '<span class="pill ok">متفوق</span>' : s.pct < PASS ? '<span class="pill bad">علاجي</span>' : s.pct < WEAK ? '<span class="pill warn">متابعة</span>' : ''}</td><td><button class="btn sm light card1" data-n="${esc(r.num)}" title="بطاقة نتيجة لولي الأمر">📤 بطاقة</button> <button class="btn sm light pr1" data-n="${esc(r.num)}" title="طباعة الورقة المصححة">🖨️</button></td></tr>`).join('') || '<tr><td colspan="9">لا توجد نتائج بعد.</td></tr>'}</table></div>`;
   $('#sec').onchange = e => resultsTab(ex, el, e.target.value);
-  if (EDIT && ex.results.some(r => r.pending)) { const d = document.createElement('div'); d.className = 'note warn'; d.innerHTML = `🟠 ${ex.results.filter(r => r.pending).length} ورقة اسمها يحتاج تأكيد. <button class="btn sm gold">✍️ تأكيد الأسماء</button>`; el.prepend(d); d.querySelector('button').onclick = () => namesScreen(ex, () => resultsTab(ex, el, sec)); }
+  if (EDIT && ex.results.some(r => r.pending)) {
+    const n = ex.results.filter(r => r.pending).length, d = document.createElement('div'); d.className = 'note warn';
+    d.innerHTML = db.aiKey ? `🟠 ${n} ورقة بدون اسم. <button class="btn sm gold shine" id="autoN">🤖 اكتب الأسماء تلقائيًا</button> <button class="btn sm light" id="manN">✍️ يدويًا</button>`
+      : ROLE === 'owner' ? `🟠 ${n} ورقة بدون اسم. لكتابة الأسماء تلقائيًا من خط الطلاب الصق مفتاح Gemini مرة واحدة:<div class="row" style="margin-top:6px"><input id="kIn" dir="ltr" placeholder="AQ.… أو AIza…" style="flex:1;min-width:220px"><button class="btn sm gold shine" id="kSave">💾 حفظ واكتب الأسماء</button></div>`
+      : `🟠 ${n} ورقة بدون اسم. <button class="btn sm gold" id="manN">✍️ كتابة الأسماء</button>`;
+    el.prepend(d);
+    const go = async () => { const b = d.querySelector('#autoN, #kSave'); b.disabled = true; const msg = await autoNames(ex, t => b.textContent = t); resultsTab(ex, el, sec); if (msg) alert(msg); };
+    const a = d.querySelector('#autoN'); if (a) a.onclick = go;
+    const mn = d.querySelector('#manN'); if (mn) mn.onclick = () => namesScreen(ex, () => resultsTab(ex, el, sec));
+    const ks = d.querySelector('#kSave'); if (ks) ks.onclick = () => { const v = d.querySelector('#kIn').value.trim(); if (!v) return alert('الصق المفتاح أولًا.'); db.aiKey = v; save(); go(); };
+  }
   el.querySelectorAll('.card1').forEach(b => b.onclick = () => parentCard(ex, ex.results.find(x => x.num === b.dataset.n)));
   el.querySelectorAll('.pr1').forEach(b => b.onclick = () => printGraded(ex, [ex.results.find(x => x.num === b.dataset.n)]));
   el.querySelectorAll('.rnm').forEach(b => b.onclick = () => { const r = ex.results.find(x => String(x.num) === b.dataset.n); if (!r) return; r.pending = true; namesScreen(ex, () => resultsTab(ex, el, sec), r); });
