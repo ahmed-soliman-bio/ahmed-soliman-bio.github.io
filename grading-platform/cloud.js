@@ -60,6 +60,7 @@ function docsOf(d) {
 
 function save() {
   if (!EDIT || !db) return;
+  try { logEdits(); } catch (e) { console.warn(e); }
   const now = docsOf(db), batch = fs.batch(); let n = 0;
   const mine = p => ROLE === 'owner' || !/^(meta|users)\//.test(p); // المشرف لا يكتب الإعدادات العامة
   for (const [path, data] of Object.entries(now)) {

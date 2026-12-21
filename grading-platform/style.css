@@ -427,3 +427,28 @@ header.top .brand h1{font-size:18px;animation:none;background:none;color:#fff;-w
 @media(max-width:600px){header.top .brand p{display:none}header.top .brand h1{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header.top .brand>div{min-width:0}header.top .brand img{height:34px}#hdepts .dpill{padding:6px 10px;font-size:13px}.tabs{top:100px}}
 @media(max-width:600px){.h1x{display:none}header.top .brand h1{font-size:16px}}
 a.sact,a.sact *{text-decoration:none;color:inherit}a.sact b{color:var(--ac)}
+/* أزرار الأقسام أكبر */
+.dseg{gap:6px;padding:5px;border-radius:16px}
+#hdepts .dpill{padding:10px 18px;font-size:15.5px;font-weight:700;border-radius:12px;min-height:44px;gap:7px}
+#hdepts .dpill i{font-size:19px;font-style:normal}
+#hdepts .dpill b{font-size:12px;min-width:20px;line-height:20px}
+@media(max-width:900px){#hdepts .dpill{padding:9px 15px;font-size:15px;min-height:42px}.tabs{top:128px}}
+@media(max-width:600px){#hdepts .dpill{padding:8px 13px;font-size:14px;min-height:40px}#hdepts .dpill i{font-size:17px}.tabs{top:108px}}
+/* سجل التعديلات */
+.logl{display:flex;flex-direction:column;gap:2px;max-height:70vh;overflow:auto}
+.logi{display:grid;grid-template-columns:150px 140px 1fr;gap:10px;padding:9px 10px;border-radius:10px;align-items:center;font-size:14px}
+.logi:nth-child(odd){background:#f4f8f5}.lgt{color:#6b7a70;font-size:12.5px}.logi b{color:#0f5a2c}
+@media(max-width:640px){.logi{grid-template-columns:1fr 1fr}.logi>span:last-child{grid-column:1/-1}}
+/* لوحة المتابعة */
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin:14px 0}
+.dcard{background:#fff;border:1px solid var(--line);border-top:5px solid var(--dc);border-radius:18px;padding:14px 16px;box-shadow:0 4px 16px rgba(11,77,31,.07)}
+.dch{display:flex;align-items:center;gap:10px;margin-bottom:8px}.dch>span{font-size:30px}.dch div{flex:1;min-width:0}.dch b{display:block;font-size:16px}.dch small{color:#6b7a70}
+.dch em{font-style:normal;font-weight:800;font-size:22px;color:var(--dc)}
+.dcard label{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-top:8px}.dcard label small{color:#6b7a70;font-weight:400}
+.pbar{height:9px;background:#edf2ee;border-radius:9px;overflow:hidden;margin-top:4px}.pbar i{display:block;height:100%;background:var(--c);border-radius:9px;transition:width 1s}
+.dcf{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12px}
+table.cmp td,table.cmp th{text-align:center}table.cmp td:first-child{text-align:start}
+/* ملف الطالب عبر المواد */
+.subsum{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:14px}
+.ssc{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px}
+.ssc>div:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}.ssc small{color:#6b7a70;font-size:12px}.ssc small.up{color:#1F6B3A;font-weight:700}.ssc small.dn{color:#c0392b;font-weight:700}
