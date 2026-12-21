@@ -497,3 +497,4 @@ html,body{overflow-x:clip}
 .arf{margin:0;background:#f7faf8;border-radius:10px;padding:6px;text-align:center}.arf img{width:100%;aspect-ratio:.72;object-fit:cover;object-position:top;border-radius:6px;cursor:zoom-in;border:1px solid #dde}
 .arf figcaption{font-size:12px;display:flex;flex-direction:column;gap:2px;margin-top:4px}.arf small{color:#778}
 .gcard.arch{border-top:3px solid #c9a227}
+.cr{display:block;font-size:11px;color:#8a8f8c;margin-top:4px}
