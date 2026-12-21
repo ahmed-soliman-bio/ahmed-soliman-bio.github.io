@@ -111,7 +111,7 @@ auth.onAuthStateChanged(async user => {
   document.body.classList.remove('locked');
   document.body.classList.toggle('ro', !EDIT);
   document.body.classList.toggle('sup', ROLE === 'sup');
-  const who = ROLE === 'owner' ? '👤 المعلم (مدير المنصة)' : ROLE === 'sup' ? `🧑‍🏫 ${esc(PROFILE.name || 'مشرف')} · ${PROFILE.depts.map(deptName).join('، ')}` : '🏫 الإدارة (اطلاع)';
+  const who = ROLE === 'owner' ? '👤 المعلم (مدير المنصة)' : ROLE === 'sup' ? `🧑‍🏫 ${esc(PROFILE.name || 'مشرف')}${PROFILE.person ? ' (' + esc(PROFILE.person) + ')' : ''} · ${PROFILE.depts.map(deptName).join('، ')}` : '🏫 الإدارة (اطلاع)';
   bar.innerHTML = `<span id="sync" class="sync ok">☁️ محفوظ</span><span class="who">${who}</span><button class="btn sm light" id="logout">خروج</button>`;
   $("#logout").onclick = () => { if (confirm("تسجيل الخروج من المنصة؟")) auth.signOut(); };
   app.innerHTML = '<p class="mut" style="text-align:center;padding:40px">⏳ جارٍ تحميل البيانات…</p>';

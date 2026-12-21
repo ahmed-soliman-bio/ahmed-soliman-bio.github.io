@@ -588,29 +588,29 @@ function usersPage() {
   const U = db.users || (db.users = {});
   app.innerHTML = `<div class="crumb"><a href="#/">الرئيسية</a> › المشرفون والصلاحيات</div><h2>👥 المشرفون والصلاحيات</h2>
   <p class="mut">كل مشرف يرى ويتحكم في مواد قسمه فقط، وجدول الاختبارات العام يظهر للجميع. الإيقاف يمنع الدخول فورًا.</p>
-  <div class="tbl"><table><tr><th>الاسم</th><th>البريد (اسم الدخول)</th><th>الأقسام</th><th>الحالة</th><th></th></tr>
-  ${Object.entries(U).map(([em, u]) => `<tr><td><b>${esc(u.name)}</b></td><td dir="ltr">${esc(em)}</td><td>${u.depts.map(deptName).join('، ')}</td>
+  <div class="tbl"><table><tr><th>الحساب / المشرف</th><th>البريد (اسم الدخول)</th><th>الأقسام</th><th>الحالة</th><th></th></tr>
+  ${Object.entries(U).map(([em, u]) => `<tr><td><b>${esc(u.name)}</b>${u.person ? `<br><span class="mut" style="font-size:13px">${esc(u.person)}</span>` : ''}</td><td dir="ltr">${esc(em)}</td><td>${u.depts.map(deptName).join('، ')}</td>
   <td>${u.active !== false ? '<span class="pill ok">مفعّل</span>' : '<span class="pill bad">موقوف</span>'}</td>
   <td><button class="btn sm light" data-tog="${esc(em)}">${u.active !== false ? '⏸️ إيقاف' : '▶️ تفعيل'}</button> <button class="btn sm light" data-ed="${esc(em)}">✏️</button> <button class="btn sm light" data-rm="${esc(em)}">🗑️</button></td></tr>`).join('') || '<tr><td colspan="5">لا يوجد مشرفون بعد.</td></tr>'}</table></div>
   <div class="gcard" style="margin-top:16px"><h3>➕ إضافة مشرف</h3>
-  <div class="form2"><div><label>الاسم</label><input id="un" placeholder="أ. محمد فريد"></div><div><label>البريد (اسم الدخول)</label><input id="ue" dir="ltr" placeholder="sci@tarbiya-grading.app"></div>
+  <div class="form2"><div><label>اسم الحساب (القسم)</label><input id="un" placeholder="مشرف قسم العلوم"></div><div><label>اسم المشرف</label><input id="upn" placeholder="أ. محمد فريد"></div><div><label>البريد (اسم الدخول)</label><input id="ue" dir="ltr" placeholder="sci@tarbiya-grading.app"></div>
   <div><label>كلمة المرور (6 أحرف على الأقل)</label><input id="up" dir="ltr" type="text" autocomplete="off"></div></div>
   <label>الأقسام</label><div class="deptc">${DEPTS.map(d => `<label><input type="checkbox" value="${d.id}"> ${d.icon} ${d.name}</label>`).join('')}</div>
   <button class="btn gold shine" id="addU" style="margin-top:10px">💾 إنشاء الحساب</button><p class="mut" style="font-size:13px">لو الحساب موجود مسبقًا في Firebase اترك كلمة المرور فارغة، وستُحفظ الصلاحيات فقط.</p></div>`;
   app.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => { const u = U[b.dataset.tog]; u.active = u.active === false; save(); usersPage(); });
   app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { if (confirm('حذف صلاحيات هذا المشرف؟ (لن يستطيع رؤية أي بيانات)')) { delete U[b.dataset.rm]; save(); usersPage(); } });
   app.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { const em = b.dataset.ed, u = U[em];
-    $('#un').value = u.name; $('#ue').value = em; app.querySelectorAll('.deptc input').forEach(c => c.checked = u.depts.includes(c.value)); $('#un').scrollIntoView({behavior: 'smooth'}); });
+    $('#un').value = u.name; $('#upn').value = u.person || ''; $('#ue').value = em; app.querySelectorAll('.deptc input').forEach(c => c.checked = u.depts.includes(c.value)); $('#un').scrollIntoView({behavior: 'smooth'}); });
   $('#addU').onclick = async () => {
-    const name = $('#un').value.trim(), em = $('#ue').value.trim().toLowerCase(), pw = $('#up').value, depts = [...app.querySelectorAll('.deptc input:checked')].map(c => c.value);
+    const name = $('#un').value.trim(), person = $('#upn').value.trim(), em = $('#ue').value.trim().toLowerCase(), pw = $('#up').value, depts = [...app.querySelectorAll('.deptc input:checked')].map(c => c.value);
     if (!name || !/^\S+@\S+\.\S+$/.test(em) || !depts.length) return alert('اكتب الاسم والبريد واختر قسمًا واحدًا على الأقل.');
     if (OWNER_EMAILS.includes(em) || em === SCHOOL_EMAIL) return alert('هذا البريد محجوز.');
     if (pw) {
       if (pw.length < 6) return alert('كلمة المرور 6 أحرف على الأقل.');
       try { const a2 = (firebase.apps.find(a => a.name === 'mk') || firebase.initializeApp(FB_CONFIG, 'mk')).auth(); await a2.createUserWithEmailAndPassword(em, pw); await a2.signOut(); }
-      catch (e) { if (e.code !== 'auth/email-already-in-use') return alert('تعذّر إنشاء الحساب: ' + e.code); }
+      catch (e) { if (e.code !== 'auth/email-already-in-use') return alert(/admin-restricted|operation-not-allowed/.test(e.code) ? 'إنشاء الحسابات الجديدة مقفل في Firebase للأمان. أنشئ الحساب من Firebase ← Authentication ← Add user، ثم احفظه هنا بدون كلمة مرور.' : 'تعذّر إنشاء الحساب: ' + e.code); }
     }
-    U[em] = {name, depts, active: true, created: Date.now()}; save(); usersPage();
+    U[em] = {...(U[em] || {}), name, person, depts, active: true, created: (U[em] && U[em].created) || Date.now()}; save(); usersPage();
     alert(`✔ تم. بيانات دخول ${name}:\nالبريد: ${em}${pw ? `\nكلمة المرور: ${pw}` : ''}`);
   };
 }
