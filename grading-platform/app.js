@@ -235,21 +235,44 @@ function home() {
 
 function subjectPage(id) {
   const s = db.subjects.find(x => x.id === id); if (!s) return home();
-  const exams = db.exams.filter(e => e.subjectId === id);
+  const exams = db.exams.filter(e => e.subjectId === id).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   const roster = db.rosters[id] || [];
   const secs = [...new Set(roster.map(r => r.section))];
+  const dp = s.dept || 'oth', D = DEPTS.find(d => d.id === dp), col = DCOL[dp] || '#1F6B3A';
+  const all = exams.map(e => ({e, st: stats(e, e.results)})), papers = all.reduce((a, x) => a + x.st.n, 0);
+  const passAll = papers ? Math.round(all.reduce((a, x) => a + x.st.pass * x.st.n, 0) / papers * 100) : 0;
+  const avgAll = papers ? Math.round(all.reduce((a, x) => a + (x.st.max ? x.st.avg / x.st.max : 0) * x.st.n, 0) / papers * 100) : 0;
+  const ring = (pct, n) => { const c = !n ? '#b9c4bd' : pct >= 75 ? '#1d9b3c' : pct >= 60 ? '#d39a12' : '#d0402b', L2 = 2 * Math.PI * 26;
+    return `<div class="xring" style="--rc:${c}"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" class="bg"/><circle cx="32" cy="32" r="26" class="fg" stroke-dasharray="${(n ? pct : 0) / 100 * L2} ${L2}"/></svg><b>${n ? pct + '%' : '—'}</b><small>النجاح</small></div>`; };
+  const card = ({e, st}, i) => {
+    const keyOk = e.keySet || e.key.some(k => k !== 0), graded = st.n > 0, pend = e.results.filter(r => r.pending).length, pct = Math.round(st.pass * 100);
+    const steps = [['🔑', 'النموذج', keyOk], ['✅', 'التصحيح', graded], ['✔', 'الاعتماد', !!e.approved]];
+    const badge = pend ? `<span class="xb warn">🟠 ${pend} اسم ناقص</span>` : e.approved ? '<span class="xb ok">✔ معتمد</span>' : graded ? '<span class="xb wait">⏳ بانتظار الاعتماد</span>' : keyOk ? '<span class="xb info">📷 جاهز للتصحيح</span>' : '<span class="xb info">🔑 أدخل النموذج</span>';
+    return `<a class="xcard reveal" style="animation-delay:${.05 + i * .07}s" href="#/e/${e.id}/${graded ? 'results' : 'grade'}">
+      <div class="xtop"><div class="xinfo"><h3>${esc(e.name)}</h3>
+        <div class="xchips"><span>📝 ${e.q} سؤالًا</span>${e.sections.length ? `<span>👥 ${esc(e.sections.join('، '))}</span>` : ''}${e.date ? `<span>📅 ${esc(e.date)}</span>` : ''}<span>📄 ${st.n} ورقة</span></div></div>
+        ${ring(pct, st.n)}</div>
+      <div class="xsteps">${steps.map(([ic, t, ok], k) => `<span class="${ok ? 'on' : ''}"><i>${ic}</i>${t}</span>${k < 2 ? `<em class="${ok ? 'on' : ''}"></em>` : ''}`).join('')}</div>
+      <div class="xfoot">${badge}${graded ? `<small>المتوسط ${st.max ? Math.round(st.avg / st.max * 100) : 0}%</small>` : ''}
+        <div class="xacts">${EDIT ? `<button data-go="#/e/${e.id}/grade" title="تصحيح">📷</button>` : ''}<button data-go="#/e/${e.id}/results" title="النتائج">📋</button><button data-go="#/e/${e.id}/stats" title="الإحصائيات">📊</button><button data-go="#/e/${e.id}/review" title="الاعتماد">✔</button></div></div></a>`;
+  };
   app.innerHTML = `<div class="crumb"><a href="#/">الرئيسية</a> › ${esc(s.name)}</div>
-  <h2>${esc(s.icon)} ${esc(s.name)}</h2>
-  <div class="row own" style="margin-bottom:12px"><button class="btn" id="newEx">＋ اختبار جديد</button>
-  <label class="btn light" style="margin:0">📥 رفع كشف الطلاب (Excel)<input type="file" id="rosterF" accept=".xlsx,.xls,.csv" hidden></label>
-  <button class="btn light" id="edSubj">✏️ القسم والمرحلة</button>${s.id.length > 4 && ROLE === 'owner' ? `<button class="btn light" id="delSubj">حذف المادة</button>` : ''}</div>
-  <p><small>${DEPTS.find(d => d.id === (s.dept || 'oth')).icon} ${deptName(s.dept || 'oth')}${s.stage ? ' · ' + esc(s.stage) : ''}</small></p>
-  <div class="card list">${exams.length ? exams.map(e => {
-    const st = stats(e, e.results);
-    return `<div class="item"><div><b>${esc(e.name)}</b><br><small>${e.q} سؤالًا · ${e.sections.join('، ')} · ${st.n} ورقة مصححة</small></div><a class="btn sm" href="#/e/${e.id}">فتح</a></div>`;
-  }).join('') : '<p>لا توجد اختبارات بعد.</p>'}</div>
-  <h3>كشف الطلاب</h3><p><small>${roster.length} طالبًا في ${secs.length} شعب (${secs.join('، ') || '—'}). الكشف: عمود رقم الطالب، الاسم الرباعي، الشعبة.</small></p>
-  <input id="stq" placeholder="🔎 ابحث باسم الطالب أو رقمه لفتح ملفه" style="max-width:420px"><div id="stl" class="card list" style="display:none"></div>`;
+  <section class="shero reveal" style="--dc:${col}"><span class="sic">${esc(s.icon)}</span><div class="stx"><h2>${esc(s.name)}</h2><small>${D.icon} قسم ${D.name}${s.stage ? ' · ' + esc(s.stage) : ''}</small></div>
+    <div class="dst"><div><b>${exams.length}</b><small>اختبار</small></div><div><b>${papers}</b><small>ورقة مصححة</small></div><div><b>${papers ? avgAll + '%' : '—'}</b><small>المتوسط</small></div><div><b>${papers ? passAll + '%' : '—'}</b><small>النجاح</small></div></div></section>
+  ${EDIT ? `<div class="sacts"><button class="sact" id="newEx" style="--ac:#1F6B3A"><i>➕</i><b>اختبار جديد</b><small>نموذج، تصحيح، نتائج</small></button>
+    <label class="sact" style="--ac:#1565C0"><i>📥</i><b>كشف الطلاب</b><small>${roster.length ? `${roster.length} طالبًا · تحديث من Excel` : 'رفع من Excel لمطابقة الأسماء'}</small><input type="file" id="rosterF" accept=".xlsx,.xls,.csv" hidden></label>
+    <button class="sact" id="edSubj" style="--ac:#8D5524"><i>✏️</i><b>القسم والمرحلة</b><small>${esc(deptName(dp))}${s.stage ? ' · ' + esc(s.stage) : ''}</small></button>
+    ${s.id.length > 4 && ROLE === 'owner' ? `<button class="sact" id="delSubj" style="--ac:#c0392b"><i>🗑️</i><b>حذف المادة</b><small>للمدير فقط</small></button>` : ''}</div>` : ''}
+  <div class="sec-title"><h2>الاختبارات</h2></div>
+  <div class="xgrid">${all.length ? all.map(card).join('') : `<div class="xempty"><div>📝</div><b>لا توجد اختبارات بعد</b>${EDIT ? '<small>اضغط «اختبار جديد» للبدء</small>' : ''}</div>`}</div>
+  <div class="sec-title"><h2>كشف الطلاب</h2></div>
+  ${secs.length ? `<div class="secg">${secs.map((x, i) => `<button class="secc reveal" style="animation-delay:${i * .05}s" data-s="${esc(x)}"><b>${esc(x)}</b><small>${roster.filter(r => r.section === x).length} طالب</small></button>`).join('')}</div>`
+    : `<p class="mut">لم يُرفع كشف طلاب بعد. الكشف ملف Excel بثلاثة أعمدة: رقم الطالب، الاسم الرباعي، الشعبة.</p>`}
+  <div class="sq"><span>🔎</span><input id="stq" placeholder="ابحث باسم الطالب أو رقمه لفتح ملفه"></div><div id="stl" class="card list" style="display:none"></div>`;
+  app.querySelectorAll('.xacts button').forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); location.hash = b.dataset.go; });
+  app.querySelectorAll('.secc').forEach(b => b.onclick = () => { const box = $('#stl'), L3 = roster.filter(r => r.section === b.dataset.s);
+    app.querySelectorAll('.secc').forEach(x => x.classList.toggle('on', x === b));
+    box.style.display = ''; box.innerHTML = L3.map(r => `<a class="item" href="#/st/${encodeURIComponent(r.num)}"><div><b>${esc(r.name)}</b><br><small>${esc(r.num)} · ${esc(r.section)}</small></div><span class="mut">ملف الطالب ←</span></a>`).join(''); });
   $('#stq').oninput = e => {
     const q = e.target.value.trim(), box = $('#stl');
     const hits = q ? roster.filter(r => r.name.includes(q) || String(r.num).includes(q)).slice(0, 12) : [];
