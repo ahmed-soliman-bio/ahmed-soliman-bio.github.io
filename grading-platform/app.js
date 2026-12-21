@@ -368,7 +368,7 @@ function idDigitsFor(ex) {
   return Math.min(8, Math.max(4, ln || 6));
 }
 function subjRoster(sid) { const s = db.subjects.find(x => x.id === sid) || {}; const reg = s.grade ? (db.students || []).filter(r => r.grade === s.grade) : []; return reg.length ? reg : (db.rosters[sid] || []); }
-function rosterOf(ex) { return subjRoster(ex.subjectId).filter(r => !ex.sections.length || ex.sections.includes(r.section)); }
+function rosterOf(ex) { const R = subjRoster(ex.subjectId), f = R.filter(r => !ex.sections.length || ex.sections.includes(r.section)); return f.length ? f : R; }
 // الطلاب بترتيب الكشف مع نتائجهم، والغائب بلا نتيجة، ثم من صُحّح ولم يرد في الكشف
 function ordered(ex, sec) {
   const R0 = rosterOf(ex).filter(r => !sec || r.section === sec), by = new Map(ex.results.map(r => [String(r.num), r]));
@@ -591,6 +591,7 @@ function gradeTab(ex, el) {
     <div class="row gact"><button class="btn gold big shine" id="go" disabled>✔ صحّح الآن</button><button class="btn light" id="cam">📷 صوّر ورقة بالكاميرا</button></div>
     <div class="gprog" id="gprog" hidden><i></i><span></span></div>
     <p class="mut" style="font-size:13px">السؤال المظلل بأكثر من خيار أو غير الواضح يُعلَّم «مراجعة» ولا يُخمَّن، وتختار أنت الإجابة بنظرة على الصورة. الورقة المقلوبة تُقرأ صحيحة تلقائيًا.</p><div id="snn">${snNote(ex)}</div></div>
+  <div class="gcard" id="prevF" hidden><h3>📁 الملفات المرفوعة سابقًا</h3><p class="mut" style="margin-top:-4px;font-size:13px">محفوظة على هذا الجهاز. أعد التصحيح منها بدون ما ترفع الملف تاني.</p><div class="list" id="prevL"></div></div>
   <div id="gout"></div>`;
   el.querySelectorAll('.gs[href^="#g"]').forEach(a => a.onclick = e => { e.preventDefault(); el.querySelector(a.getAttribute('href')).scrollIntoView({behavior: 'smooth', block: 'center'}); });
   const out = el.querySelector('#gout');
@@ -699,8 +700,18 @@ function gradeTab(ex, el) {
   ['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
   drop.addEventListener('drop', e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+  listUploads(ex.id).then(L => { const box = el.querySelector('#prevF'); if (!box || !L.length) return; box.hidden = false;
+    el.querySelector('#prevL').innerHTML = L.map(x => `<div class="item"><div><b>${isPdf(x) ? '📄' : '🖼️'} ${esc(x.name)}</b><br><small class="mut">${esc(fmtAt(x.at))} · ${Math.round(x.size / 1024)} ك.ب</small></div><div class="row" style="gap:6px"><button class="btn sm gold" data-re="${esc(x.id)}">🔁 أعد التصحيح</button><button class="btn sm light" data-add="${esc(x.id)}">➕ أضف للدفعة</button><button class="btn sm light" data-del="${esc(x.id)}" title="حذف من الجهاز">🗑️</button></div></div>`).join('');
+    const get = id => { const x = L.find(y => y.id === id); return new File([x.blob], x.name, {type: x.type || x.blob.type}); };
+    el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { addFiles([get(b.dataset.add)]); drop.scrollIntoView({behavior: 'smooth', block: 'center'}); });
+    el.querySelectorAll('[data-re]').forEach(b => b.onclick = () => {
+      if (ex.results.length && !confirm(`إعادة التصحيح من «${L.find(y => y.id === b.dataset.re).name}»؟\nسيتم استبدال النتائج الحالية (${ex.results.length} ورقة) بنتائج التصحيح الجديد.`)) return;
+      ex.results = []; ex.snMap = {}; addFiles([get(b.dataset.re)]); go.click(); });
+    el.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { await delUpload(b.dataset.del); gradeTab(ex, el); });
+  });
   go.onclick = async () => {
     const raw = pending; pending = []; addFiles([]); if (!raw.length) return;
+    saveUploads(ex.id, raw);
     go.disabled = true; out.innerHTML = '';
     const mode = localStorage.getItem('gmode') || 'all';
     let files;
@@ -1124,9 +1135,9 @@ function printGraded(ex, list) {
 function resultsTab(ex, el, sec = '') {
   const rows = secRows(ex, sec).map(r => ({r, s: score(ex, r)})).sort((a, b) => b.s.total - a.s.total);
   el.innerHTML = `<div class="row" style="margin-bottom:10px">${secSelect(ex, sec)}<small>${rows.length} طالبًا · درجة المقالي قابلة للتعديل مباشرة</small>
-  <button class="btn shine" id="marks">📋 كشف الدرجات (طباعة)</button><button class="btn gold shine" id="prAll">🖨️ طباعة الأوراق المصححة${sec ? ` (${esc(sec)})` : ' (الكل)'}</button></div>
+  <button class="btn shine" id="marks">📋 كشف الدرجات (طباعة)</button><button class="btn gold shine" id="prAll">🖨️ طباعة الأوراق المصححة${sec ? ` (${esc(sec)})` : ' (الكل)'}</button>${EDIT && db.aiKey && ex.results.some(r => r.crop) && subjRoster(ex.subjectId).length ? '<button class="btn light" id="reM" title="يعيد قراءة أسماء كل الأوراق من صورها المحفوظة ويطابقها مع كشف الصف">🔁 إعادة مطابقة الأسماء مع الكشف</button>' : ''}</div>
   <div class="tbl"><table><tr><th>رقم الطالب</th><th>الاسم الرباعي</th><th>الشعبة</th><th>اختيار من متعدد</th><th>المقالي</th><th>المجموع</th><th>النسبة</th><th>الحالة</th><th>ولي الأمر</th></tr>
-  ${rows.map(({r, s}) => `<tr><td>${esc(r.num)}</td><td>${r.crop ? `<img class="rcrop" src="${r.crop}" alt="">` : ''}${r.pending ? `<span class="pill warn">🟠 ${esc(r.name)}</span>` : `<a href="#/st/${encodeURIComponent(r.num)}">${esc(r.name)}</a>`}${r.ai ? ' <span title="قرأه الذكاء الاصطناعي">🤖</span>' : ''}${EDIT ? ` <button class="btn sm light rnm" data-n="${esc(r.num)}" title="تعديل الاسم">✏️</button>` : ''}</td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
+  ${rows.map(({r, s}) => `<tr><td>${/^[nhu]/.test(String(r.num)) ? '' : esc(r.num)}</td><td>${r.crop ? `<img class="rcrop" src="${r.crop}" alt="">` : ''}${r.pending ? `<span class="pill warn">🟠 ${esc(r.name)}</span>` : `<a href="#/st/${encodeURIComponent(r.num)}">${esc(r.name)}</a>`}${r.ai ? ' <span title="قرأه الذكاء الاصطناعي">🤖</span>' : ''}${EDIT ? ` <button class="btn sm light rnm" data-n="${esc(r.num)}" title="تعديل الاسم">✏️</button>` : ''}</td><td>${esc(r.section)}</td><td>${s.mcq}${s.flags ? ` <span class="pill warn" title="أسئلة تحتاج مراجعة">${s.flags}؟</span>` : ''}</td>
   <td><input class="ess" ${EDIT ? '' : 'disabled'} type="number" min="0" max="${ex.essayMax}" step="0.5" value="${s.essay}" data-n="${esc(r.num)}"></td><td><b>${s.total}</b> / ${s.max}</td><td>${Math.round(s.pct * 100)}%</td>
   <td>${s.pct >= TOP ? '<span class="pill ok">متفوق</span>' : s.pct < PASS ? '<span class="pill bad">علاجي</span>' : s.pct < WEAK ? '<span class="pill warn">متابعة</span>' : ''}</td><td><button class="btn sm light card1" data-n="${esc(r.num)}" title="بطاقة نتيجة لولي الأمر">📤 بطاقة</button> <button class="btn sm light pr1" data-n="${esc(r.num)}" title="طباعة الورقة المصححة">🖨️</button></td></tr>`).join('') || '<tr><td colspan="9">لا توجد نتائج بعد.</td></tr>'}</table></div>`;
   $('#sec').onchange = e => resultsTab(ex, el, e.target.value);
@@ -1145,6 +1156,7 @@ function resultsTab(ex, el, sec = '') {
   el.querySelectorAll('.pr1').forEach(b => b.onclick = () => printGraded(ex, [ex.results.find(x => x.num === b.dataset.n)]));
   el.querySelectorAll('.rnm').forEach(b => b.onclick = () => { const r = ex.results.find(x => String(x.num) === b.dataset.n); if (!r) return; r.pending = true; namesScreen(ex, () => resultsTab(ex, el, sec), r); });
   $('#marks').onclick = () => marksList(ex, rows.map(x => x.r), sec);
+  const rm = $('#reM'); if (rm) rm.onclick = async () => { if (!confirm(`إعادة قراءة أسماء ${ex.results.filter(r => r.crop).length} ورقة ومطابقتها مع كشف ${(db.subjects.find(x => x.id === ex.subjectId) || {}).grade || 'المادة'}؟\nالدرجات لا تتغير، الأسماء والشعب فقط.`)) return; rm.disabled = true; const msg = await rematchNames(ex, t => rm.textContent = t); resultsTab(ex, el, sec); alert(msg); };
   $('#prAll').onclick = () => { if (!ex.approved && !confirm('النتائج لم تُعتمد بعد، فستُطبع خانة «اعتماد مشرف المادة» فارغة.\nللاعتماد بالتوقيع: تبويب «الاعتماد والملاحظات».\nطباعة الآن؟')) return; printGraded(ex, rows.map(x => x.r)); };
   const sg = $('#sig'); if (sg) sg.onclick = () => signaturePad(() => resultsTab(ex, el, sec));
   el.querySelectorAll('.ess').forEach(i => i.onchange = () => {
@@ -1492,3 +1504,32 @@ function dashPage() {
   <td>${r.last ? `<small>${esc(r.last.by)}<br>${esc(fmtAt(r.last.at))}</small>` : '—'}</td></tr>`).join('')}</table></div>
   ${cmp ? `<div class="sec-title"><h2>🏫 مقارنة الفصول</h2></div><p class="mut" style="margin-top:-6px">متوسط نسبة الطلاب في كل مادة لكل شعبة (الأخضر أعلى، الأحمر أقل).</p>${cmp}` : ''}`;
 }
+
+/* إعادة مطابقة أسماء كل الأوراق مع كشف الصف (من صور الأسماء المحفوظة، بدون رفع الملف مرة أخرى) */
+async function rematchNames(ex, onProg) {
+  const roster = subjRoster(ex.subjectId), items = ex.results.filter(r => r.crop).map(r => ({r, crop: r.crop}));
+  if (!roster.length) return 'لا يوجد كشف طلاب لهذه المادة. اربط المادة بصفها من «✏️ القسم والصف».';
+  if (!items.length) return 'لا توجد صور أسماء محفوظة لهذه الأوراق.';
+  try { await aiReadNames(items, roster, (i, n) => onProg && onProg(`🤖 جاري المطابقة ${Math.min(i + 8, n)} من ${n}…`)); }
+  catch (e) { return aiErrMsg(e) || 'تعذّرت المطابقة.'; }
+  const taken = new Set(); let ok = 0, left = 0, k = 0;
+  items.slice().sort((a, b) => ((b.ai || {}).conf || 0) - ((a.ai || {}).conf || 0)).forEach(({r, ai}) => {
+    const st = ai && ai.conf >= 50 ? roster[ai.idx] : null;
+    if (st && !taken.has(String(st.num))) { taken.add(String(st.num)); Object.assign(r, {num: st.num, name: st.name, section: st.section, ai: ai.conf}); delete r.pending; delete r.aiRead; ok++; }
+    else { Object.assign(r, {num: 'u' + uid(), name: 'ورقة بدون اسم ' + (++k), pending: true, aiRead: ai ? ai.read : ''}); delete r.ai; left++; }
+  });
+  ex.snMap = {}; ex.results.forEach(r => { if (r.sn && !r.pending) ex.snMap[r.sn] = {num: r.num, name: r.name, section: r.section}; });
+  const secs = [...new Set(ex.results.filter(r => !r.pending).map(r => r.section))].sort((a, b) => a.localeCompare(b, 'ar'));
+  if (secs.length) { ex.sections = secs; ex.results.filter(r => r.pending).forEach(r => r.section = secs[0]); }
+  save();
+  return `✔ تمت مطابقة ${ok} ورقة مع كشف الطلاب.${left ? ` ${left} ورقة لم تتضح، اختر اسمها من زر ✏️.` : ''}`;
+}
+
+/* الملفات المرفوعة سابقًا: تُحفظ على هذا الجهاز لإعادة التصحيح بدون رفعها مرة أخرى */
+const fdb = () => new Promise((ok, no) => { const q = indexedDB.open('gp-files', 1); q.onupgradeneeded = () => q.result.createObjectStore('f', {keyPath: 'id'}); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+async function fstore(mode, fn) { const d = await fdb(); return new Promise((ok, no) => { const t = d.transaction('f', mode), s = t.objectStore('f'), r = fn(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); }
+async function saveUploads(exId, files) {
+  try { for (const f of files) await fstore('readwrite', s => s.put({id: exId + '|' + f.name + '|' + f.size, exId, name: f.name, size: f.size, type: f.type, at: Date.now(), blob: f})); } catch (e) { console.warn(e); }
+}
+async function listUploads(exId) { try { return ((await fstore('readonly', s => s.getAll())) || []).filter(x => x.exId === exId).sort((a, b) => b.at - a.at); } catch (_) { return []; } }
+async function delUpload(id) { try { await fstore('readwrite', s => s.delete(id)); } catch (_) {} }
