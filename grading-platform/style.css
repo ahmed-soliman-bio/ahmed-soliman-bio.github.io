@@ -346,3 +346,11 @@ tr.alert td{background:#fdecea}
 .nrow{border:1px solid #e3ece6;border-radius:12px;padding:8px;background:#fbfdfb}.nrow img,.ncrop{width:100%;max-height:70px;object-fit:contain;background:#fff;border-radius:8px;border:1px solid #eee;margin-bottom:6px}
 .nrow input{flex:1;min-width:200px}
 .snopt input{width:auto;margin:0}
+/* استيراد نموذج الإجابة */
+#g2.over{outline:3px dashed var(--gold);outline-offset:4px}
+.kimp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px;align-items:start}
+.kprev img{width:100%;max-height:62vh;object-fit:contain;border:1px solid #ddd;border-radius:10px;background:#fff}
+.kgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;max-height:46vh;overflow:auto}
+.kc{border:1.5px solid #cfe3d5;background:#f3faf5;border-radius:10px;padding:4px 0;font:inherit;font-weight:800;font-size:18px;color:var(--g);cursor:pointer}
+.kc small{display:block;font-size:11px;color:#777;font-weight:400}.kc.miss{background:#fff4e5;border-color:#f0b35a;color:#c26a00}
+@media(max-width:700px){.kimp{grid-template-columns:1fr}.kprev img{max-height:35vh}}

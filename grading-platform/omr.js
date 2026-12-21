@@ -320,7 +320,7 @@
       snOk = sn > 0 && bits[16] === par(sn, 10) && bits[17] === (1 ^ par(snHash, 6));
       if (!snOk) sn = 0;
     }
-    return {id, idOk, ans, unsure: qRes.map(r => r.unsure), markers: mk, pts, rad, map, sn, snHash, snOk, snSeen: bits.some(v => v)};
+    return {id, idOk, ans, unsure: qRes.map(r => r.unsure), markers: mk, pts, rad, map, fit: win.f, sn, snHash, snOk, snSeen: bits.some(v => v)};
   }
 
   // قص خانة اسم الطالب وتعديل ميلها (لقراءتها بالذكاء الاصطناعي أو عرضها للمعلم)

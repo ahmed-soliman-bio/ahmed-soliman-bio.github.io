@@ -242,7 +242,7 @@ function subjectPage(id) {
   <h2>${esc(s.icon)} ${esc(s.name)}</h2>
   <div class="row own" style="margin-bottom:12px"><button class="btn" id="newEx">＋ اختبار جديد</button>
   <label class="btn light" style="margin:0">📥 رفع كشف الطلاب (Excel)<input type="file" id="rosterF" accept=".xlsx,.xls,.csv" hidden></label>
-  <button class="btn light" id="edSubj">✏️ القسم والمرحلة</button>${s.id.length > 4 ? `<button class="btn light" id="delSubj">حذف المادة</button>` : ''}</div>
+  <button class="btn light" id="edSubj">✏️ القسم والمرحلة</button>${s.id.length > 4 && ROLE === 'owner' ? `<button class="btn light" id="delSubj">حذف المادة</button>` : ''}</div>
   <p><small>${DEPTS.find(d => d.id === (s.dept || 'oth')).icon} ${deptName(s.dept || 'oth')}${s.stage ? ' · ' + esc(s.stage) : ''}</small></p>
   <div class="card list">${exams.length ? exams.map(e => {
     const st = stats(e, e.results);
@@ -322,12 +322,12 @@ function examPage(id, tab) {
   if (!EDIT) { delete T.grade; if (tab === 'grade') tab = 'results'; }
   if (ROLE === 'school' && !ex.approved) { ['results', 'stats', 'analysis'].forEach(k => delete T[k]); tab = 'review'; }
   app.innerHTML = `<div class="crumb"><a href="#/">الرئيسية</a> › <a href="#/s/${s.id}">${esc(s.name)}</a> › ${esc(ex.name)}</div>
-  <div class="row" style="justify-content:space-between"><h2>${esc(ex.name)}</h2><div class="row"><button class="btn gold" id="xl">⬇️ تصدير Excel</button><button class="btn" id="rep">🖨️ تقرير الإدارة PDF</button>${EDIT ? '<button class="btn light" id="delEx">🗑️ حذف الاختبار</button>' : ''}</div></div>
+  <div class="row" style="justify-content:space-between"><h2>${esc(ex.name)}</h2><div class="row"><button class="btn gold" id="xl">⬇️ تصدير Excel</button><button class="btn" id="rep">🖨️ تقرير الإدارة PDF</button>${ROLE === 'owner' ? '<button class="btn light" id="delEx">🗑️ حذف الاختبار</button>' : ''}</div></div>
   <p><small>${ex.q} سؤالًا × ${ex.opts} بدائل · درجة السؤال ${ex.mark} · المقالي ${ex.essayMax} · الشعب: ${ex.sections.join('، ')}</small></p>
   <div class="tabs">${Object.entries(T).map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" onclick="location.hash='#/e/${ex.id}/${k}'">${t}</button>`).join('')}</div><div id="tab"></div>`;
   $('#xl').onclick = () => exportXL(ex, s);
   $('#rep').onclick = () => adminReport(ex, s);
-  if (EDIT) $('#delEx').onclick = () => { if (confirm(`حذف «${ex.name}» ونتائجه نهائيًا؟`)) { db.exams = db.exams.filter(x => x.id !== ex.id); save(); location.hash = '#/s/' + s.id; } };
+  if (ROLE === 'owner') $('#delEx').onclick = () => { if (confirm(`حذف «${ex.name}» ونتائجه نهائيًا؟`)) { db.exams = db.exams.filter(x => x.id !== ex.id); save(); location.hash = '#/s/' + s.id; } };
   ({grade: gradeTab, results: resultsTab, stats: statsTab, analysis: analysisTab, review: reviewTab})[tab](ex, $('#tab'));
 }
 
@@ -385,6 +385,80 @@ function keyEditor(ex, done) {
   m.querySelector('#ka').onclick = () => { const p = parseKey(m.querySelector('#kt').value, ex.q, ex.opts); if (!p) return alert(`اكتب ${ex.q} إجابة من الحروف (${L.slice(0, ex.opts).join(' ')}).`); p.forEach((x, i) => k[i] = x); draw(); };
   m.querySelector('#cx').onclick = () => m.remove();
   m.querySelector('#ok').onclick = () => { ex.key = k; ex.keySet = true; save(); m.remove(); done && done(); };
+}
+
+/* استيراد نموذج الإجابة من ملف: معاينة ← «طابق» ← مراجعة ← اعتماد */
+async function pdfText(f) {
+  const lib = await loadPdfjs(), doc = await lib.getDocument({data: await f.arrayBuffer()}).promise; let t = '';
+  for (let p = 1; p <= Math.min(doc.numPages, 4); p++) { const c = await (await doc.getPage(p)).getTextContent(); t += '\n' + c.items.map(i => i.str).join('\n'); }
+  return t.replace(/[\u200e\u200f\u202a-\u202e]/g, '');
+}
+function keyFromText(t, q, opts) {
+  const map = {'أ': 0, 'ا': 0, 'ب': 1, 'ج': 2, 'د': 3, 'ه': 4, 'و': 5}, k = Array(q).fill(-1);
+  t = t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/هـ/g, 'ه');
+  const set = (n, l) => { const v = map[l]; if (n >= 1 && n <= q && k[n - 1] < 0 && v !== undefined && v < opts) k[n - 1] = v; };
+  // 1) جدول: صف أرقام متتالية يليه صف حروف بنفس العدد
+  const tk = t.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  for (let i = 0; i < tk.length; i++) {
+    let j = i; while (j < tk.length && /^\d{1,3}$/.test(tk[j]) && (j === i || Math.abs(+tk[j] - +tk[j - 1]) === 1)) j++;
+    const n = j - i; if (n < 3) continue;
+    const lt = tk.slice(j, j + n); if (lt.length === n && lt.every(x => /^[أابجدهو]$/.test(x))) { lt.forEach((l, z) => set(+tk[i + z], l)); i = j + n - 1; }
+  }
+  // 2) أزواج مثل «1-ب» أو «1) ب» أو المعكوسة «-ب 1»
+  const flat = tk.join(' '); let m;
+  const re1 = /(?<![\d])(\d{1,3})\s*[-–:.)]?\s*([أابجدهو])(?![\u0621-\u064A])/g, re2 = /-\s*([أابجدهو])\s+(\d{1,3})(?!\d)/g;
+  const k2 = Array(q).fill(-1), set2 = (n, l) => { const v = map[l]; if (n >= 1 && n <= q && k2[n - 1] < 0 && v !== undefined && v < opts) k2[n - 1] = v; };
+  while ((m = re2.exec(flat))) set2(+m[2], m[1]);
+  if (!k2.every(v => v >= 0)) while ((m = re1.exec(flat))) set2(+m[1], m[2]);
+  if (k.every(v => v >= 0)) return k;
+  if (k2.every(v => v >= 0)) return k2;
+  return null;
+}
+async function keyImport(ex, f, done) {
+  const m = document.createElement('div'); m.className = 'modal'; document.body.appendChild(m);
+  m.innerHTML = '<div class="card"><div class="note">⏳ جاري فتح الملف…</div></div>';
+  let pages; try { pages = await filesToPages([f]); } catch (_) { m.remove(); return alert('تعذّر فتح الملف.'); }
+  let pg = 0, k = null, src = '';
+  const draw = (msg = '') => {
+    m.innerHTML = `<div class="card" style="max-width:900px"><h3>🔑 نموذج الإجابة من الملف</h3>
+    <div class="kimp"><div class="kprev"><img src="${pages[pg].src}" alt="">${pages.length > 1 ? `<div class="row" style="justify-content:center">${pages.map((_, i) => `<button class="btn sm ${i === pg ? '' : 'light'}" data-p="${i}">ص${i + 1}</button>`).join('')}</div>` : ''}</div>
+    <div>${msg ? `<div class="note ${k ? '' : 'warn'}">${msg}</div>` : `<p class="mut">تأكد أن الصفحة الظاهرة هي نموذج الإجابة، ثم اضغط «طابق».</p>`}
+    ${k ? `<p class="mut">راجع الإجابات، واضغط أي سؤال لتغيير إجابته.</p><div class="kgrid2">${k.map((a, i) => `<button class="kc ${a < 0 ? 'miss' : ''}" data-q="${i}"><small>${i + 1}</small>${a >= 0 ? L[a] : '؟'}</button>`).join('')}</div>` : ''}
+    <div class="row" style="margin-top:12px">${k ? `<button class="btn gold shine" id="kOk">✔ اعتمد النموذج</button><button class="btn light" id="kGo">🔄 طابق مرة أخرى</button>` : '<button class="btn gold big shine" id="kGo">🔍 طابق الإجابات</button>'}<button class="btn light" id="kCx">إلغاء</button></div>
+    ${src ? `<small class="mut">طريقة القراءة: ${src}</small>` : ''}</div></div></div>`;
+    m.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { pg = +b.dataset.p; k = null; src = ''; draw(); });
+    m.querySelector('#kCx').onclick = () => m.remove();
+    m.querySelector('#kGo').onclick = match;
+    m.querySelectorAll('.kc').forEach(b => b.onclick = () => { const i = +b.dataset.q; k[i] = (k[i] + 1) % ex.opts; draw(msg); });
+    const ok = m.querySelector('#kOk');
+    if (ok) ok.onclick = () => { if (k.some(a => a < 0)) return alert('حدّد إجابة كل سؤال عليه «؟» أولًا.'); ex.key = k.slice(); ex.keySet = true; save(); m.remove(); done && done(); };
+  };
+  const match = async () => {
+    const b = m.querySelector('#kGo'); b.disabled = true; b.textContent = '⏳ جاري المطابقة…';
+    k = null; src = '';
+    // 1) نص الملف (نموذج إجابة مكتوب بالكمبيوتر)
+    if (isPdf(f)) try { k = keyFromText(await pdfText(f), ex.q, ex.opts); if (k) src = 'نص الملف'; } catch (_) {}
+    // 2) ورقة تظليل مظللة بالإجابات الصحيحة
+    if (!k) { const r = await scanSheet(ex, pages[pg].src); if (!r.error && r.fit > .6 && r.ans.filter(a => a >= 0).length >= ex.q * .8) { k = r.ans.map(a => a >= 0 ? a : -1); src = 'قراءة التظليل'; } }
+    // 3) أي صورة أخرى (جدول، خط يد، صورة جوال) بالذكاء الاصطناعي
+    if (!k && db.aiKey) {
+      try {
+        const out = await aiCall([{text: `هذه صورة نموذج إجابة لاختبار اختيار من متعدد فيه ${ex.q} سؤالًا، والبدائل ${L.slice(0, ex.opts).join('، ')}. انقل الإجابة الصحيحة لكل سؤال من 1 إلى ${ex.q} كما هي مكتوبة أو مظللة أو محددة في الصورة (جدول، سطر إجابات، دوائر مظللة، أو علامات). لا تحل الأسئلة بنفسك؛ إن لم تجد الإجابة مكتوبة أو محددة لسؤال فاكتب "؟". أعد JSON فقط: {"key": ["أ","ب",...]} بطول ${ex.q}، واكتب "؟" لأي سؤال غير واضح.`}, {inline_data: {mime_type: 'image/jpeg', data: await toJpeg64(pages[pg].src)}}]);
+        const map = {'أ': 0, 'ا': 0, 'ب': 1, 'ج': 2, 'د': 3, 'ه': 4, 'هـ': 4, 'و': 5};
+        const arr = (out && out.key) || []; if (arr.length) { k = Array.from({length: ex.q}, (_, i) => { const v = map[String(arr[i] || '').trim()]; return v !== undefined && v < ex.opts ? v : -1; }); src = '🤖 الذكاء الاصطناعي'; }
+      } catch (e) { return draw(aiErrMsg(e) || 'تعذّرت المطابقة.'); }
+    }
+    if (!k) return draw(`لم أستطع قراءة الإجابات من هذه الصفحة${db.aiKey ? '' : ' (فعّل 🤖 قراءة الأسماء لقراءة الصور والجداول)'}. جرّب صفحة أخرى أو اكتب النموذج يدويًا.`);
+    const miss = k.filter(a => a < 0).length;
+    draw(miss ? `تمت المطابقة، و${miss} سؤال غير واضح عليه «؟».` : `✔ تمت مطابقة ${ex.q} إجابة.`);
+  };
+  draw();
+}
+async function toJpeg64(src) {
+  if (src.startsWith('data:image/jpeg')) return src.split(',')[1];
+  const img = new Image(); img.src = src; await img.decode();
+  const s = Math.min(1, 2200 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .85).split(',')[1];
 }
 
 /* كاميرا مباشرة (جوال، آيباد، ماك) مع بديل اختيار صورة */
@@ -469,7 +543,7 @@ function gradeTab(ex, el) {
     <div class="gcard" id="g2"><div class="gico float d2">🔑</div><h3>نموذج الإجابة ${keyDone ? '<span class="pill ok">جاهز ✔</span>' : '<span class="pill warn">لم يُدخل بعد</span>'}</h3>
       <div class="keyview">${ex.key.map((a, i) => `<span><small>${i + 1}</small>${L[a]}</span>`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn light" id="editKey">✏️ كتابة</button><button class="btn light" id="keyCam">📷 تصوير</button>
-      <label class="btn light" style="cursor:pointer">📄 رفع PDF أو صورة<input type="file" id="keyFile" accept="application/pdf,image/*" hidden></label></div></div>
+      <label class="btn light" style="cursor:pointer">📄 رفع أو اسحب PDF/صورة<input type="file" id="keyFile" accept="application/pdf,image/*" hidden></label></div></div>
   </div>
   <div class="gcard big" id="g3"><h3>✅ تصحيح أوراق الطلاب</h3>
     <label class="drop" id="drop"><input type="file" id="batch" accept="image/*,application/pdf" multiple hidden>
@@ -515,11 +589,11 @@ function gradeTab(ex, el) {
     else { ex.keySet = true; save(); gradeTab(ex, el); el.querySelector('#gout').innerHTML = '<div class="note">✔ تمت قراءة نموذج الإجابة من الورقة. راجعه في البطاقة أعلاه.</div>'; }
   };
   $('#keyCam').onclick = () => openCamera(readKey);
-  $('#keyFile').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { const pages = await filesToPages([f], m => out.innerHTML = `<div class="note">${m}</div>`); readKey(pages[0].src); }
-    catch (_) { out.innerHTML = '<div class="note bad">تعذّر فتح الملف.</div>'; }
-  };
+  $('#keyFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) keyImport(ex, f, () => gradeTab(ex, el)); };
+  const g2 = el.querySelector('#g2');
+  ['dragover', 'dragenter'].forEach(t => g2.addEventListener(t, e => { e.preventDefault(); g2.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => g2.addEventListener(t, () => g2.classList.remove('over')));
+  g2.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) keyImport(ex, f, () => gradeTab(ex, el)); });
 
   // بطاقة مراجعة ورقة واحدة
   const review = (src, res, next, lbl, pre) => {
