@@ -493,3 +493,7 @@ html,body{overflow-x:clip}
 .tmg{display:flex;flex-direction:column;gap:6px;margin:4px 0}
 .tmr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#f7faf8;border-radius:10px;padding:6px}.tmr img{max-width:260px;height:auto;border:1px solid #ddd;border-radius:6px}.tmr span{flex:1;min-width:150px}.tmr select{max-width:170px}
 .pchips .op{background:#fff3e0}
+.argrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-height:65vh;overflow:auto}
+.arf{margin:0;background:#f7faf8;border-radius:10px;padding:6px;text-align:center}.arf img{width:100%;aspect-ratio:.72;object-fit:cover;object-position:top;border-radius:6px;cursor:zoom-in;border:1px solid #dde}
+.arf figcaption{font-size:12px;display:flex;flex-direction:column;gap:2px;margin-top:4px}.arf small{color:#778}
+.gcard.arch{border-top:3px solid #c9a227}

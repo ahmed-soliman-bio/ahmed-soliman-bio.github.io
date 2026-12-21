@@ -193,6 +193,7 @@ function route() {
   if (page === 'users') return usersPage();
   if (page === 'students') return studentsPage();
   if (page === 'dash') return dashPage();
+  if (page === 'archive') return archivePage();
   home();
 }
 
@@ -239,6 +240,7 @@ const TOOLS = [
   ['📅', 'جدول الاختبارات', 'المواعيد والعدّ التنازلي', 'owner', schedEditor],
   ['👥', 'المشرفون والصلاحيات', 'حسابات مشرفي الأقسام', 'owner', () => location.hash = '#/users'],
   ['📈', 'لوحة المتابعة', 'إنجاز كل قسم ومشرف ومقارنة الفصول', false, () => location.hash = '#/dash'],
+  ['🗄️', 'أرشيف الأوراق', 'صور أوراق الطلاب المرفوعة لكل اختبار', false, () => location.hash = '#/archive'],
   ['💾', 'نسخة احتياطية', 'احفظ كل الاختبارات والنتائج على جهازك', false, backupTool],
   ['🎓', 'سجل الطلاب', 'كشوف الصفوف والفصول للمدرسة', false, () => location.hash = '#/students'],
   ['🤖', 'قراءة الأسماء', 'قراءة اسم الطالب المكتوب بخط اليد', 'owner', () => aiKeyEditor()],
@@ -599,6 +601,7 @@ const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 async function filesToPages(files, onProg) {
   const out = [];
   for (const f of files) {
+    if (f.aid) { out.push({name: f.name, src: f.src, aid: f.aid}); continue; } // صفحة من الأرشيف
     if (!isPdf(f)) { out.push({name: f.name, src: URL.createObjectURL(f)}); continue; }
     const lib = await loadPdfjs(), doc = await lib.getDocument({data: await f.arrayBuffer()}).promise;
     for (let p = 1; p <= doc.numPages; p++) {
@@ -667,6 +670,7 @@ function gradeTab(ex, el) {
     <div class="row gact"><button class="btn gold big shine" id="go" disabled>✔ صحّح الآن</button><button class="btn light" id="cam">📷 صوّر ورقة بالكاميرا</button></div>
     <div class="gprog" id="gprog" hidden><i></i><span></span></div>
     <p class="mut" style="font-size:13px">السؤال المظلل بأكثر من خيار أو غير الواضح يُعلَّم «مراجعة» ولا يُخمَّن، وتختار أنت الإجابة بنظرة على الصورة. الورقة المقلوبة تُقرأ صحيحة تلقائيًا.</p><div id="snn">${snNote(ex)}</div></div>
+  <div class="gcard arch"><h3>🗄️ أرشيف أوراق الطلاب</h3><p class="mut" style="margin-top:-4px;font-size:13px">كل ورقة ترفعها تتحفظ هنا أونلاين تلقائيًا. تقدر تفتحها من أي جهاز وتعيد تصحيحها في أي وقت.</p><div class="row"><b id="arN">${ex.arch ? ex.arch + ' ورقة محفوظة' : 'لا توجد أوراق محفوظة بعد'}</b><button class="btn sm gold" id="arO"${ex.arch ? '' : ' hidden'}>📂 فتح الأرشيف</button><button class="btn sm" id="arR"${ex.arch ? '' : ' hidden'}>🔁 أعد تصحيح كل الأرشيف</button></div><div id="arM"></div></div>
   <div class="gcard" id="prevF" hidden><h3>📁 الملفات المرفوعة سابقًا</h3><p class="mut" style="margin-top:-4px;font-size:13px">محفوظة على هذا الجهاز. أعد التصحيح منها بدون ما ترفع الملف تاني.</p><div class="list" id="prevL"></div></div>
   <div id="gout"></div>`;
   el.querySelectorAll('.gs[href^="#g"]').forEach(a => a.onclick = e => { e.preventDefault(); el.querySelector(a.getAttribute('href')).scrollIntoView({behavior: 'smooth', block: 'center'}); });
@@ -779,6 +783,12 @@ function gradeTab(ex, el) {
   ['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
   drop.addEventListener('drop', e => { e.preventDefault(); addFiles(e.dataTransfer.files); });
+  const arO = el.querySelector('#arO'); if (arO) arO.onclick = () => archiveModal(ex);
+  const arR = el.querySelector('#arR'); if (arR) arR.onclick = async () => {
+    if (ex.results.length && !confirm(`إعادة تصحيح كل أوراق الأرشيف (${ex.arch} ورقة)؟\nسيتم استبدال النتائج الحالية (${ex.results.length} ورقة) بنتائج التصحيح الجديد.`)) return;
+    arR.disabled = true; arR.textContent = '⏳ جاري تحميل الأرشيف…';
+    let L; try { L = await archiveList(ex); } catch (e) { arR.disabled = false; arR.textContent = '🔁 أعد تصحيح كل الأرشيف'; return alert(archErr(e)); }
+    ex.results = []; ex.snMap = {}; addFiles(L.map(d => ({aid: d.id, name: d.name, src: d.img}))); go.click(); };
   listUploads(ex.id).then(L => { const box = el.querySelector('#prevF'); if (!box || !L.length) return; box.hidden = false;
     el.querySelector('#prevL').innerHTML = L.map(x => `<div class="item"><div><b>${isPdf(x) ? '📄' : '🖼️'} ${esc(x.name)}</b><br><small class="mut">${esc(fmtAt(x.at))} · ${Math.round(x.size / 1024)} ك.ب</small></div><div class="row" style="gap:6px"><button class="btn sm gold" data-re="${esc(x.id)}">🔁 أعد التصحيح</button><button class="btn sm light" data-add="${esc(x.id)}">➕ أضف للدفعة</button><button class="btn sm light" data-del="${esc(x.id)}" title="حذف من الجهاز">🗑️</button></div></div>`).join('');
     const get = id => { const x = L.find(y => y.id === id); return new File([x.blob], x.name, {type: x.type || x.blob.type}); };
@@ -790,7 +800,7 @@ function gradeTab(ex, el) {
   });
   go.onclick = async () => {
     const raw = pending; pending = []; addFiles([]); if (!raw.length) return;
-    saveUploads(ex.id, raw);
+    saveUploads(ex.id, raw.filter(f => !f.aid));
     go.disabled = true; out.innerHTML = '';
     const mode = localStorage.getItem('gmode') || 'all';
     let files;
@@ -804,6 +814,8 @@ function gradeTab(ex, el) {
     }
     const aiErr = await aiResolve(ex, items, t => setProg(t, .9));
     const tErr = await aiGradeTerms(ex, items.map(i => i.res), t => setProg(t, .95));
+    items.forEach((it, i) => it.aid = files[i].aid);
+    const arP = archiveScans(ex, items, t => setProg(t, .98));
     const rows = [];
     let k = ex.results.filter(r => r.pending).length;
     for (const it of items) {
@@ -825,10 +837,11 @@ function gradeTab(ex, el) {
       row.why = dup ? 'محفوظ سابقًا' : !st ? (ex.half ? 'اختيار الاسم' : 'رقم الطالب') : 'أسئلة للمراجعة';
       queue.push({src, res, pre: it});
     }
+    const arErr = await arP;
     prog.hidden = true;
     const pend = ex.results.filter(r => r.pending).length;
     const summary = `<div class="card"><h3>${mode === 'all' ? '⚡ ' : ''}تم تصحيح ${rows.filter(r => r.ok).length} من ${files.length} ورقة${rows.some(r => r.ai) ? ` · 🤖 ${rows.filter(r => r.ai).length} اسم قرأه الذكاء الاصطناعي` : ''}</h3>
-    ${aiErr ? `<div class="note warn">${esc(aiErr)}</div>` : ''}${tErr ? `<div class="note warn">${esc(tErr)}</div>` : ''}
+    ${aiErr ? `<div class="note warn">${esc(aiErr)}</div>` : ''}${tErr ? `<div class="note warn">${esc(tErr)}</div>` : ''}${arErr ? `<div class="note warn">${esc(arErr)}</div>` : ''}
     ${pend ? `<div class="note warn">🟠 ${pend} ورقة اسمها يحتاج تأكيد. <button class="btn sm gold" id="nmBtn">✍️ تأكيد الأسماء</button></div>` : ''}
     <div class="tbl"><table><tr><th>#</th><th>رقم الورقة</th><th>الطالب</th><th>الاختيار من متعدد</th><th>الحالة</th></tr>
     ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r.sn || '—'}</td><td>${r.st ? esc(r.st.name) : '—'}${r.ai ? ` <span class="pill ok" title="قرأه الذكاء الاصطناعي بثقة ${r.ai}%">🤖</span>` : ''}</td><td>${r.ok ? `${r.sc.mcq} / ${objMax(ex)}` : '—'}</td>
@@ -841,6 +854,56 @@ function gradeTab(ex, el) {
     const rv = $('#rv'); if (rv) rv.onclick = nextQ;
     const nb = $('#nmBtn'); if (nb) nb.onclick = () => namesScreen(ex, () => gradeTab(ex, el));
   };
+}
+
+/* ---------- أرشيف أوراق الطلاب (Firestore: scans) ---------- */
+const exDept = ex => (db.subjects.find(s => s.id === ex.subjectId) || {}).dept || 'oth';
+const archErr = e => /permission|insufficient/i.test(String(e && (e.code || e.message))) ? 'الأرشيف لسه مش مفعّل: محتاج تحديث قواعد Firebase مرة واحدة (موجود في رسالة Claude).' : 'تعذّر الوصول للأرشيف. تأكد من الإنترنت.';
+// تصغير صورة الورقة لتناسب الأرشيف (أقل من 200 ك.ب تقريبًا)
+async function shrinkImg(src, max = 1300, q = .55) {
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  let u = c.toDataURL('image/jpeg', q); if (u.length > 900000) u = c.toDataURL('image/jpeg', .35); return u;
+}
+async function archiveScans(ex, items, onProg) {
+  if (typeof fs === 'undefined') return '';
+  const dept = exDept(ex), by = ME(); let ok = 0;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i], st = it.st ? {num: it.st.num, name: it.st.name, section: it.st.section} : null;
+    onProg && onProg(`🗄️ حفظ الأوراق في الأرشيف ${i + 1} من ${items.length}…`);
+    try {
+      if (it.aid) { await fs.collection('scans').doc(it.aid).update({st, dept}); continue; }
+      const img = await shrinkImg(it.src), id = ex.id + '_' + uid();
+      await fs.collection('scans').doc(id).set({examId: ex.id, subjectId: ex.subjectId, dept, name: it.f || 'ورقة', img, st, by, at: Date.now()});
+      it.aid = id; ok++;
+    } catch (e) { return archErr(e); }
+  }
+  if (ok) { ex.arch = (ex.arch || 0) + ok; save(); }
+  return '';
+}
+async function archiveList(ex) {
+  const q = await fs.collection('scans').where('examId', '==', ex.id).where('dept', '==', exDept(ex)).get(), L = [];
+  q.forEach(d => L.push({id: d.id, ...d.data()})); L.sort((a, b) => a.at - b.at);
+  if (L.length !== (ex.arch || 0) && EDIT) { ex.arch = L.length; save(); }
+  return L;
+}
+async function archiveModal(ex) {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card wide"><h3>🗄️ أرشيف أوراق «${esc(ex.name)}»</h3><div id="arG" class="argrid"><div class="note">⏳ جاري التحميل…</div></div><div class="row" style="margin-top:10px"><button class="btn light" id="cx">إغلاق</button></div></div>`;
+  document.body.appendChild(m); m.querySelector('#cx').onclick = () => m.remove();
+  let L; try { L = await archiveList(ex); } catch (e) { m.querySelector('#arG').innerHTML = `<div class="note bad">${esc(archErr(e))}</div>`; return; }
+  const draw = () => { m.querySelector('#arG').innerHTML = L.length ? L.map(d => `<figure class="arf"><img src="${d.img}" data-id="${esc(d.id)}" loading="lazy" alt=""><figcaption><b>${d.st ? esc(d.st.name) : '— بدون اسم —'}</b><small>${d.st && d.st.section ? esc(d.st.section) + ' · ' : ''}${esc(fmtAt(d.at))}</small>${ROLE === 'owner' ? `<button class="btn sm light ard" data-id="${esc(d.id)}" title="حذف من الأرشيف">🗑️</button>` : ''}</figcaption></figure>`).join('') : '<div class="note">الأرشيف فاضي.</div>';
+    m.querySelectorAll('.arf img').forEach(i => i.onclick = () => { const w = open('', '_blank'); if (w) { w.document.write(`<title>ورقة</title><body style="margin:0;background:#333"><img src="${i.src}" style="max-width:100%;display:block;margin:auto">`); w.document.close(); } });
+    m.querySelectorAll('.ard').forEach(b => b.onclick = async () => { if (!confirm('حذف هذه الورقة من الأرشيف نهائيًا؟')) return; try { await fs.collection('scans').doc(b.dataset.id).delete(); L = L.filter(d => d.id !== b.dataset.id); ex.arch = L.length; save(); draw(); } catch (e) { alert(archErr(e)); } }); };
+  draw();
+}
+function archivePage() {
+  const ex = db.exams.filter(e => e.arch && viewDepts().includes(exDept(e)));
+  const subs = db.subjects.filter(s => ex.some(e => e.subjectId === s.id));
+  app.innerHTML = `<div class="crumb"><a href="#/">الرئيسية</a> › أرشيف الأوراق</div><section class="shero reveal" style="--dc:#0f5a2c"><span class="sic">🗄️</span><div class="stx"><h2>أرشيف أوراق الطلاب</h2><small>كل أوراق الإجابة المرفوعة، محفوظة أونلاين · ${ex.reduce((t, e) => t + e.arch, 0)} ورقة</small></div></section>
+  ${subs.length ? subs.map(s => `<div class="card"><h3>${esc(s.name)}</h3><div class="list">${ex.filter(e => e.subjectId === s.id).map(e => `<div class="item"><div><b>${esc(e.name)}</b><br><small class="mut">${e.arch} ورقة · ${esc(e.date || '')}</small></div><div class="row" style="gap:6px"><button class="btn sm gold" data-o="${e.id}">📂 فتح</button>${EDIT ? `<a class="btn sm light" href="#/e/${e.id}/grade">🔁 إعادة التصحيح</a>` : ''}</div></div>`).join('')}</div></div>`).join('') : '<div class="note">لا توجد أوراق في الأرشيف بعد. أي ورقة ترفعها للتصحيح تتحفظ هنا تلقائيًا.</div>'}`;
+  app.querySelectorAll('[data-o]').forEach(b => b.onclick = () => archiveModal(db.exams.find(e => e.id === b.dataset.o)));
 }
 
 /* ---------- قراءة اسم الطالب المكتوب بخط اليد (Gemini) ---------- */
