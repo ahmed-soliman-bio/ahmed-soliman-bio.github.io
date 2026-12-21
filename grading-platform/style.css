@@ -480,3 +480,16 @@ html,body{overflow-x:clip}
 .pchips{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}.pchips span{font-size:11px;background:#eef6f0;border-radius:6px;padding:0 5px;white-space:nowrap}
 .kpart{font-weight:800;color:var(--g2);margin:8px 0 2px;border-bottom:1px solid #e3ece5}
 .esin{display:flex;align-items:center;gap:3px;font-weight:700}.esin input{width:62px}
+/* اختيار أنواع الأسئلة في الاختبار الشامل */
+.modal .card.wide{max-width:860px}
+.pzg{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.pzc{background:#fff;border:2px solid #e3ece5;border-radius:12px;padding:8px;opacity:.75;transition:.15s}
+.pzc.on{border-color:var(--g2,#1F6B3A);opacity:1;box-shadow:0 2px 8px #1f6b3a22}
+.pzh{display:flex;align-items:center;gap:8px;margin:0;cursor:pointer}.pzh input{width:20px;height:20px;accent-color:#1F6B3A}
+.pzi{font-size:22px}.pzh b{display:block;font-size:14px}.pzh small{display:block;font-size:11.5px;color:#667}
+.pzf{display:flex;gap:8px;margin-top:6px}.pzf label{display:flex;align-items:center;gap:4px;font-size:12.5px;margin:0}.pzf input{width:62px}
+.pzc:not(.on) .pzf{display:none}
+.pzs{background:#fff;border-radius:10px;padding:8px;font-size:14px}
+.tmg{display:flex;flex-direction:column;gap:6px;margin:4px 0}
+.tmr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#f7faf8;border-radius:10px;padding:6px}.tmr img{max-width:260px;height:auto;border:1px solid #ddd;border-radius:6px}.tmr span{flex:1;min-width:150px}.tmr select{max-width:170px}
+.pchips .op{background:#fff3e0}

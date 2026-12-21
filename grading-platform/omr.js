@@ -53,8 +53,10 @@
     }
     // الأسئلة: أعمدة من اليمين لليسار، 25 سؤالًا في كل عمود، البدائل أ ب ج… من اليمين لليسار
     // الاختبار الشامل: بدائل كل سؤال حسب نوعه (صح وخطأ = خياران)، وصفوف درجات المقالي في الأسفل
-    const qo = i => ex.qo ? ex.qo[i] || opts : opts, E = ex.ess || [];
-    const perCol = E.length ? 20 : 25, cols = Math.max(1, Math.ceil(q / perCol));
+    const qo = i => ex.qo ? ex.qo[i] || opts : opts, E = ex.ess || [], T = (ex.tms || []).slice(0, 10);
+    // مربعات «اكتب المصطلح» فوق صفوف المقالي، والأسئلة تأخذ المساحة الباقية
+    const tTop = T.length ? (E.length ? 249 : 286) - Math.ceil(T.length / 2) * 10.5 - 6 : 0;
+    const perCol = T.length ? Math.min(25, Math.floor((tTop - 124) / 6.2) + 1) : E.length ? 20 : 25, cols = Math.max(1, Math.ceil(q / perCol));
     const left = 16, right = 194, colW = (right - left) / Math.max(cols, 4);
     const qs = [];
     for (let i = 0; i < q; i++) {
@@ -69,8 +71,11 @@
       const colRight = 194 - (k % 2) * 89, y = 257 + Math.floor(k / 2) * 7.5;
       qs.push({n: 'م' + (k + 1), labelX: colRight - 4, y, es: e.vals, opts: e.vals.map((v, o) => ({x: colRight - 13 - o * 6.6, y}))});
     });
-    return {id, qs, digits, colW, essY: E.length ? 249 : 0};
+    const terms = T.map((t, k) => { const x1 = 194 - (k % 2) * 89, y0 = tTop + 6 + Math.floor(k / 2) * 10.5; return {n: 'ك' + (k + 1), x0: x1 - 87, x1, y0, y1: y0 + 9, R: [x1 - 87, y0, x1 - 8, y0 + 9]}; });
+    return {id, qs, digits, colW, essY: E.length ? 249 : 0, terms, tTop, perCol};
   }
+  // أقصى عدد لأسئلة التظليل في الاختبار الشامل حسب عدد المصطلحات والمقالي
+  function partsCap(nTerms, nEss) { const lo = layout({q: 1, opts: 4, tms: Array(Math.min(10, nTerms)).fill(0), ess: Array(nEss).fill({vals: []})}); return lo.perCol * 5; }
 
   /* ---------- ورقة التظليل للطباعة ---------- */
   // opt = {from, count, names: [..]} للأوراق المرقّمة
@@ -97,6 +102,8 @@
       h += `<span class="qn" style="left:${mm(q.labelX - (q.es ? 6 : 4))};top:${mm(q.y - 2.2)}">${q.n}</span>`;
       q.opts.forEach((p, o) => h += bub(p) + (q.tf ? inner(p, TF[o]) : q.es ? inner(p, q.es[o]) : ''));
     });
+    if (lo.terms.length) { h += `<div class="esh" style="top:${mm(lo.tTop)}">اكتب المصطلح العلمي داخل المربع بخط واضح · <b>يُصحَّح بالذكاء الاصطناعي</b></div>`;
+      lo.terms.forEach(t => h += `<div class="tb" style="left:${mm(t.x0)};top:${mm(t.y0)};width:${mm(t.x1 - t.x0)};height:${mm(t.y1 - t.y0)}"><span>${t.n}</span></div>`); }
     if (lo.essY) h += `<div class="esh" style="top:${mm(lo.essY)}">درجات الأسئلة المقالية · <b>يظللها المعلم</b> بعد تصحيح الإجابة المكتوبة</div>`;
     if (ex.legend) h += `<div class="leg">${esc(ex.legend)}</div>`;
     return `<div class="pg">${h}<div class="ft">منصة التصحيح الإلكتروني للاختبارات · <span dir="ltr">by Ahmed Soliman</span></div></div>`; };
@@ -119,6 +126,7 @@
 .lbl{position:absolute;text-align:center;font-size:3.4mm;font-weight:700;color:#0b4d1f}
 .box{position:absolute;width:6mm;height:6mm;border:.3mm solid #999}
 .esh{position:absolute;left:16mm;right:16mm;text-align:center;font-size:3.2mm;color:#0b4d1f;border-top:.4mm solid #0b4d1f;padding-top:1mm}
+.tb{position:absolute;border:.35mm solid #0b4d1f;border-radius:1.5mm}.tb span{position:absolute;right:0;top:0;bottom:0;width:8mm;background:#eef6f0;border-left:.3mm solid #0b4d1f;font-size:3.4mm;font-weight:700;color:#0b4d1f;display:flex;align-items:center;justify-content:center}
 .leg{position:absolute;right:20mm;width:110mm;top:95mm;font-size:2.9mm;line-height:1.5;color:#0b4d1f;background:#eef6f0;border-radius:1.5mm;padding:1mm 2mm}
 .ft{position:absolute;bottom:6mm;left:0;right:0;text-align:center;font-size:2.8mm;color:#777}
 </style></head><body>${pages}
@@ -335,8 +343,8 @@
   }
 
   // قص خانة اسم الطالب وتعديل ميلها (لقراءتها بالذكاء الاصطناعي أو عرضها للمعلم)
-  function nameCrop(d, w, h, map, ex, k = 5, q = .6, gray = false) {
-    const R = ex.half ? [16, 19.5, 194, 31.5] : [76, 39, 194, 56];
+  function nameCrop(d, w, h, map, ex, k = 5, q = .6, gray = false) { return cropR(d, w, h, map, ex.half ? [16, 19.5, 194, 31.5] : [76, 39, 194, 56], k, q, gray); }
+  function cropR(d, w, h, map, R, k, q, gray) {
     const W = Math.round((R[2] - R[0]) * k), H = Math.round((R[3] - R[1]) * k);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'), o = g.createImageData(W, H);
@@ -361,8 +369,9 @@
     const res = readGray(g, w, h, ex);
     res.canvas = c; res.w = w; res.h = h;
     if (!res.error) try { res.nameCrop = nameCrop(d, w, h, res.map, ex); res.nameThumb = nameCrop(d, w, h, res.map, ex, 4, .5, true); } catch (_) {}
+    if (!res.error && ex.tms) try { res.tc = layout(ex).terms.map(t => cropR(d, w, h, res.map, t.R, 6, .6, true)); } catch (_) {}
     return res;
   }
 
-  G.OMR = {layout, sheetHTML, readGray, readImage, MARK, HALF, halfCap, examHash};
+  G.OMR = {layout, partsCap, sheetHTML, readGray, readImage, MARK, HALF, halfCap, examHash};
 })(typeof window !== 'undefined' ? window : globalThis);
