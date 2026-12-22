@@ -505,3 +505,6 @@ details.card>summary{cursor:pointer;list-style:none}details.card>summary::before
 .anD{padding:16px 14px;margin:6px 0 12px}.anT td.skc{min-width:250px;text-align:right}.anT .skc input,.anT .skc textarea{width:100%;margin:0;font-size:14px}
 .mkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:14px 0}.mkg.pt{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}.mkg label{display:flex;flex-direction:column;gap:3px;margin:0;font-size:13px}.mkg input{margin:0}
 .modal{z-index:300}[hidden]{display:none!important}
+
+/* نموذج إجابة الأسئلة المكتوبة */
+.tkrow{flex-wrap:wrap;margin-top:6px}.tkrow small{min-width:110px}.tkrow .tkin{flex:1;min-width:170px;margin:0}.tkrow .tkby{width:auto;max-width:215px;margin:0}
