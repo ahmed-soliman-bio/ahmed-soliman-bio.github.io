@@ -508,3 +508,6 @@ details.card>summary{cursor:pointer;list-style:none}details.card>summary::before
 
 /* نموذج إجابة الأسئلة المكتوبة */
 .tkrow{flex-wrap:wrap;margin-top:6px}.tkrow small{min-width:110px}.tkrow .tkin{flex:1;min-width:170px;margin:0}.tkrow .tkby{width:auto;max-width:215px;margin:0}
+.wrg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:8px}
+.wrc{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;background:#fff}.wrc.open{border-color:#e67e00;box-shadow:0 0 0 2px #fdebd3}
+.wrc img{width:100%;border-radius:6px;background:#fafafa}.wrc .kb.on{background:var(--g);color:#fff}
