@@ -2,6 +2,10 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<!-- يمنع تشغيل أي كود غريب داخل الصفحة. عند تغيير سكربت الطباعة شغّل csp.py -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-DavgSs6atApltgVW9A1LtQmDOadsiwyc4r5AjFMf1qA=' 'sha256-WLO0Ki9zNUccMTDTryv5fTp/nhsbgSuh3zYklVT0Ro8=' 'sha256-d9D51MzoMEGdgjfVM/aOrcjQNA8sOc/7HLcEpXCetBc=' 'sha256-eL+izOmqo8HqFDnA7jeFzU2LKxk8cNn4SU5Y2E+BETM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob: https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://generativelanguage.googleapis.com; worker-src 'self' blob:; frame-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>منصة التصحيح الإلكتروني للاختبارات</title>
 <meta http-equiv="Cache-Control" content="no-cache">
@@ -14,7 +18,7 @@
 <meta name="apple-mobile-web-app-title" content="التصحيح">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=54">
+<link rel="stylesheet" href="style.css?v=55">
 </head>
 <body>
 <header class="top">
@@ -35,12 +39,11 @@
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-firestore-compat.js"></script>
-<script src="omr.js?v=54"></script>
-<script src="app.js?v=54"></script>
-<script src="archive.js?v=54"></script>
-<script src="analysis.js?v=54"></script>
-<script src="manual.js?v=54"></script>
-<script src="cloud.js?v=54"></script>
-<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js"));</script>
+<script src="omr.js?v=55"></script>
+<script src="app.js?v=55"></script>
+<script src="archive.js?v=55"></script>
+<script src="analysis.js?v=55"></script>
+<script src="manual.js?v=55"></script>
+<script src="cloud.js?v=55"></script>
 </body>
 </html>
