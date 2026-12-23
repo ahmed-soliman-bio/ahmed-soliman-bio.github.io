@@ -547,3 +547,7 @@ details.card>summary{cursor:pointer;list-style:none}details.card>summary::before
 .scan.two{display:flex;gap:8px;flex-wrap:wrap}.scan.two img{flex:1 1 320px;min-width:0;object-fit:contain}.pwl[hidden]{display:none}
 .krow.new{background:#fff4d6;border-radius:8px}
 .ksh{margin-top:14px;overflow-x:auto;overflow-y:hidden}
+
+#goBack{flex:none;display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:700;font-size:15px;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:8px 16px;cursor:pointer}
+#goBack[hidden]{display:none}#goBack:hover{background:rgba(255,255,255,.26)}#goBack:focus-visible{outline:3px solid #f6e39b;outline-offset:2px}#goBack i{font-style:normal;font-size:18px;line-height:1}
+@media(max-width:600px){#goBack{padding:8px 12px}#goBack span{display:none}}
