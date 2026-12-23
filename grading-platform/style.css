@@ -744,3 +744,7 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 .ptoast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#0b4d1f;color:#fff;border:1px solid #fff5;font-weight:700;padding:12px 20px;border-radius:14px;z-index:120;max-width:90vw;box-shadow:0 8px 26px #0006}
 /* مفتاح مخفي بلا نوع كلمة المرور */
 .msk{-webkit-text-security:disc}
+/* المتبقي من المجاني والمدفوع */
+.uqs{flex-basis:100%;display:grid;gap:8px}.uq{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:#f3f8f5;border-radius:10px;padding:8px 12px;border-inline-start:4px solid #1F6B3A}.uq>span{font-weight:700;font-size:14px}.uq em{font-style:normal;font-weight:800;font-size:13px;color:#0b4d1f}.uq i{flex:1 1 120px;max-width:260px;height:10px;border-radius:9px;background:#dbe7df;overflow:hidden}.uq u{display:block;height:100%;background:#1F6B3A;border-radius:9px;transition:width .4s}.aisw .uq small{color:#33483a;font-size:13.5px}.uq small b{font-variant-numeric:tabular-nums}
+.uq.low,.uq.bak{background:#fff6e5;border-color:#d98200}.uq.low em,.uq.bak em{color:#8a4b00}.uq.low u,.uq.bak u{background:#d98200}.uq.out{background:#fdecec;border-color:#c62828}.uq.out em{color:#a31515}.uq.out u{background:#c62828}.ulow{display:block;color:#8a4b00;font-weight:800}
+#gout{scroll-margin-top:215px}
