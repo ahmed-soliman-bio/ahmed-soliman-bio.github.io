@@ -689,3 +689,10 @@ body.athome #dbar{display:none}body.athome header.top{padding-bottom:10px}
 @media(max-width:640px){.bd .sth{padding:16px}.bd .stk{grid-template-columns:repeat(3,1fr);gap:7px}.bd .stk>div{padding:7px 4px}.bd .stk small{font-size:12.5px}.bd .stk .nx{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px}.bd .stk .nx small{font-size:14px}
 .bstg{width:100%}.bstg button{flex:1;padding:9px 4px;font-size:14.5px}.bstg i{display:none}.bdeps{grid-template-columns:1fr 1fr;gap:9px}.bdep{padding:11px;gap:6px 7px}.bdi{font-size:21px}.bdep b{font-size:15px}.bdep em{font-size:16px}.bdl{flex-direction:column;align-items:flex-start;gap:2px}.bdays,.brows{grid-template-columns:1fr}.bday{max-width:none}.bd .stc{padding-block:12px 10px}.bd .stc .stt{display:none}}
 @media(prefers-reduced-motion:reduce){.bdep{transition:none}}
+/* درجة الاختبار فوق في المصمم */
+#pzTop{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.bfl{display:flex;align-items:center;gap:9px;margin:0;font-weight:800;color:var(--g)}
+.bfl input{width:88px;margin:0;padding:7px 6px;text-align:center;font-size:21px;font-weight:800;color:var(--g);border:2px solid #c9a227;border-radius:12px;background:#fffdf5}
+.bst.over{border-color:#c0392b}.bst.over .bfl input{border-color:#c0392b}
+.bwr{flex-basis:100%;background:#fdecea;color:#8e1b10;border-inline-start:5px solid #c0392b;border-radius:10px;padding:8px 12px;font-size:14.5px;line-height:1.7}
+@media(max-width:640px){#pzTop{gap:12px}.bfl input{width:72px;font-size:18px;padding:5px}.bwr{font-size:13px;padding:6px 9px}}
