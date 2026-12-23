@@ -742,3 +742,5 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 .swb{display:inline-flex;background:#e9f1ec;border-radius:12px;padding:4px;gap:4px}.swb button{border:0;background:none;color:#33483a;font:inherit;font-weight:700;border-radius:9px;padding:8px 16px;min-height:40px;cursor:pointer}.swb button.on{background:#0b4d1f;color:#fff}.swb [data-aiuse=paid].on{background:#8a5a00}
 .aik{max-width:620px}.aik .row input{flex:1;min-width:200px;margin:0}.aik small{display:block;margin:4px 0;font-weight:700}
 .ptoast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#0b4d1f;color:#fff;border:1px solid #fff5;font-weight:700;padding:12px 20px;border-radius:14px;z-index:120;max-width:90vw;box-shadow:0 8px 26px #0006}
+/* مفتاح مخفي بلا نوع كلمة المرور */
+.msk{-webkit-text-security:disc}
