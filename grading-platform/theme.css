@@ -541,6 +541,15 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=dark]) .aib .gtm{color:#0b4d1f}
 :where(html[data-theme=dark]) #bgp .gtm{background:none;color:#fff}
 :where(html[data-theme=dark]) #gout>.card>.gtm{color:#0b4d1f}
+:where(html[data-theme=dark]) .aisw{background:var(--sf);border:1px solid #d9e6dd;color:#17331f;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600}
+:where(html[data-theme=dark]) .aisw small{color:#4a5f51}
+:where(html[data-theme=dark]) .aisw .swn{color:#9a4a00}
+:where(html[data-theme=dark]) .aisw>a{color:#0b4d1f}
+:where(html[data-theme=dark]) .swb{background:#eef4ef;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600;color:#0d2a17}
+:where(html[data-theme=dark]) .swb button{border:0;background:none;color:#33483a}
+:where(html[data-theme=dark]) .swb button.on{background:#0b4d1f;color:#fff}
+:where(html[data-theme=dark]) .swb [data-aiuse=paid].on{background:#8a5a00}
+:where(html[data-theme=dark]) .ptoast{background:#0b4d1f;color:#fff;border:1px solid #fff5}
 :where(html[data-theme=light]) a{color:var(--g2)}
 :where(html[data-theme=light]) .top{background:linear-gradient(135deg,#0b4d1f,#1d6b34);color:#fff;border-bottom:4px solid #c9a227}
 :where(html[data-theme=light]) .brand{color:#fff}
@@ -1081,6 +1090,15 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=light]) .aib .gtm{color:#0b4d1f}
 :where(html[data-theme=light]) #bgp .gtm{background:none;color:#fff}
 :where(html[data-theme=light]) #gout>.card>.gtm{color:#0b4d1f}
+:where(html[data-theme=light]) .aisw{background:#fff;border:1px solid #e2e5e2;color:#17331f}
+:where(html[data-theme=light]) .aisw small{color:#4a5f51}
+:where(html[data-theme=light]) .aisw .swn{color:#9a4a00}
+:where(html[data-theme=light]) .aisw>a{color:#0b4d1f}
+:where(html[data-theme=light]) .swb{background:#f5f6f5}
+:where(html[data-theme=light]) .swb button{border:0;background:none;color:#33483a}
+:where(html[data-theme=light]) .swb button.on{background:#0b4d1f;color:#fff}
+:where(html[data-theme=light]) .swb [data-aiuse=paid].on{background:#8a5a00}
+:where(html[data-theme=light]) .ptoast{background:#0b4d1f;color:#fff;border:1px solid #fff5}
 /* لمسات يدوية فوق الألوان المولّدة */
 #thm{display:flex;flex:none;gap:3px;padding:3px;border:0;border-radius:999px;background:rgba(255,255,255,.14);font:inherit;cursor:pointer}
 #thm i{font-style:normal;display:flex;align-items:center;gap:5px;border-radius:999px;padding:5px 11px;font-size:13.5px;font-weight:700;color:#e5f1e8}

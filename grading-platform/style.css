@@ -737,3 +737,8 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 #bgp.wait{background:#8a4b00}#bgp.ok{background:#1b6e2e}@media(max-width:700px){#bgp{bottom:74px}}@media print{#bgp{display:none}}
 /* عداد وقت التصحيح */
 .gtm{font-weight:800;font-size:17px;text-align:center;color:var(--g2,#0b4d1f);font-variant-numeric:tabular-nums;margin:2px 0 8px;background:#eef6f0;border-radius:10px;padding:6px 12px}.gtm:empty,.gprog[hidden]+.gtm,.gtm:has(+[data-aij] .aib){display:none}.aib .gtm{text-align:start;margin:0;padding:0;color:#0b4d1f}#bgp .gtm{background:none;padding:0;color:#fff;font-size:14px;margin:0;text-align:start}#gout>.card>.gtm{color:#0b4d1f}
+/* التبديل بين الذكاء المجاني والمدفوع */
+.aisw{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#fff;border:1px solid #d9e6dd;border-radius:14px;padding:10px 14px;margin:0 0 12px;color:#17331f}.aisw small{color:#4a5f51;font-size:13px}.aisw .swn{color:#9a4a00;font-weight:700;flex-basis:100%}.aisw>a{color:#0b4d1f;font-weight:700;font-size:14px}
+.swb{display:inline-flex;background:#e9f1ec;border-radius:12px;padding:4px;gap:4px}.swb button{border:0;background:none;color:#33483a;font:inherit;font-weight:700;border-radius:9px;padding:8px 16px;min-height:40px;cursor:pointer}.swb button.on{background:#0b4d1f;color:#fff}.swb [data-aiuse=paid].on{background:#8a5a00}
+.aik{max-width:620px}.aik .row input{flex:1;min-width:200px;margin:0}.aik small{display:block;margin:4px 0;font-weight:700}
+.ptoast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#0b4d1f;color:#fff;border:1px solid #fff5;font-weight:700;padding:12px 20px;border-radius:14px;z-index:120;max-width:90vw;box-shadow:0 8px 26px #0006}
