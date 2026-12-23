@@ -542,3 +542,4 @@ details.card>summary{cursor:pointer;list-style:none}details.card>summary::before
 @media(max-width:640px){.sth{padding:18px}.sth h2{font-size:23px}.stk{grid-template-columns:1fr 1fr}.podw{gap:6px}.pod{font-size:13px}.pod .strs.big i{font-size:17px}.stdr{grid-template-columns:32px 1fr auto;row-gap:4px}.stdr .stdb{grid-column:1/-1;order:9}.stdr>small{text-align:left}}
 @media(prefers-reduced-motion:reduce){.sth::before,.strs i,.pod,.stc,.stdb i,.strg .f{animation:none!important}}
 @media(min-width:901px) and (max-width:1500px){#hdepts .dpill{padding:10px 11px;font-size:14px;gap:5px}#hdepts .dpill i{font-size:17px}}
+.pzo label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;margin:6px 0 0;color:var(--g2)}.pzo select{width:auto;margin:0;border-color:var(--gold)}
