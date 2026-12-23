@@ -619,9 +619,6 @@ body.athome #dbar{display:none}body.athome header.top{padding-bottom:10px}
 .sbx{width:146px;height:172px}.sqi{height:80px}.sqi i{font-size:43px}.sbx b{font-size:16px}.sbx .sqd{font-size:12.5px}.shelf.one .rail{grid-template-columns:repeat(2,1fr)}}
 @media(prefers-reduced-motion:reduce){.gal *{transition:none!important}}
 @media print{.gal{display:none}}
-.galsw{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 0;padding:10px 16px;border-radius:16px;background:#fff3c4;color:#4b3d08;font-weight:800}
-.galsw small{font-weight:500;font-size:14px;margin-inline-start:6px}.galsw div{display:flex;gap:4px;padding:4px;border-radius:12px;background:rgba(75,61,8,.12)}
-.galsw button{font:inherit;font-size:15px;cursor:pointer;border:0;border-radius:9px;padding:8px 16px;background:none;color:inherit}.galsw button[aria-pressed=true]{background:#0b4d1f;color:#fff}
 /* v85 مصمم أسئلة ورقة التظليل: بطاقات ملوّنة حسب المصحح (أخضر = تظليل، أزرق = الذكاء، ذهبي = المعلم) ومعاينة حية */
 .modal .card.bldc{max-width:1240px;width:min(1240px,100%)}
 .bld{--ks:#1d6b34;--ksb:#e9f4ec;--ka:#1f5f8b;--kab:#e8f1f8;--km:#a87b0c;--kmb:#fbf3dc;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0 18px;align-items:start;margin:10px 0}
