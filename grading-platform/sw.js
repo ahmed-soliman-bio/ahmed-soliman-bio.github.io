@@ -1,6 +1,6 @@
 /* يعمل بدون إنترنت: الشبكة أولًا ثم النسخة المحفوظة */
-const C = 'grading-v95';
-const CORE = ['./', 'index.html', 'style.css?v=95', 'theme.css?v=95', 'theme.js?v=95', 'boot.js?v=95', 'omr.js?v=95', 'app.js?v=95', 'archive.js?v=95', 'analysis.js?v=95', 'manual.js?v=95', 'live.js?v=95', 'cloud.js?v=95', 'logo.png', 'icon-192.png', 'manifest.webmanifest',
+const C = 'grading-v96';
+const CORE = ['./', 'index.html', 'style.css?v=96', 'theme.css?v=96', 'theme.js?v=96', 'boot.js?v=96', 'omr.js?v=96', 'app.js?v=96', 'archive.js?v=96', 'analysis.js?v=96', 'manual.js?v=96', 'live.js?v=96', 'cloud.js?v=96', 'logo.png', 'icon-192.png', 'manifest.webmanifest',
   'vendor/chart.umd.min.js', 'vendor/xlsx.full.min.js', 'vendor/firebase-app-compat.js', 'vendor/firebase-auth-compat.js', 'vendor/firebase-firestore-compat.js', 'vendor/exam-analysis.xlsx?v=2', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
