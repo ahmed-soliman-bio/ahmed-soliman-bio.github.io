@@ -545,3 +545,4 @@ details.card>summary{cursor:pointer;list-style:none}details.card>summary::before
 .pzo label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;margin:6px 0 0;color:var(--g2)}.pzo select{width:auto;margin:0;border-color:var(--gold)}
 .mrg{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin:6px 0 12px}.mrc{border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff;text-align:center;display:flex;flex-direction:column;gap:4px}.mrc.open{border-color:#e67e00;box-shadow:0 0 0 2px #fdebd3}.mrc img{width:100%;border-radius:5px}.mrc select{margin:0;padding:5px;text-align:center}.wrc img.mki{width:110px;align-self:center;border:1px solid var(--line)}
 .scan.two{display:flex;gap:8px;flex-wrap:wrap}.scan.two img{flex:1 1 320px;min-width:0;object-fit:contain}.pwl[hidden]{display:none}
+.krow.new{background:#fff4d6;border-radius:8px}
