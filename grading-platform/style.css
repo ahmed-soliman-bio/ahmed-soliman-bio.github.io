@@ -696,3 +696,16 @@ body.athome #dbar{display:none}body.athome header.top{padding-bottom:10px}
 .bst.over{border-color:#c0392b}.bst.over .bfl input{border-color:#c0392b}
 .bwr{flex-basis:100%;background:#fdecea;color:#8e1b10;border-inline-start:5px solid #c0392b;border-radius:10px;padding:8px 12px;font-size:14.5px;line-height:1.7}
 @media(max-width:640px){#pzTop{gap:12px}.bfl input{width:72px;font-size:18px;padding:5px}.bwr{font-size:13px;padding:6px 9px}}
+/* احتمالات الذكاء في المصمم */
+.qkh [data-poss]{margin-inline-start:10px}
+.poss:empty{display:none}.poss{margin:4px 0 12px;display:grid;gap:8px}
+.psl{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-weight:700;font-size:14.5px;color:var(--g)}
+.pcs{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.pcs>small{color:var(--mut);font-weight:700}
+.pch{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-size:14px;background:#e8f3ea;color:#14512a;border:1px solid #bfdcc6}
+.pch.bad{background:#fdecea;color:#8e1b10;border-color:#f0c2bc}.pch.new{border-style:dashed;background:#fff}
+.pch button,.pelh button[data-y],.pelh button[data-z]{font:inherit;font-weight:800;line-height:1;border:0;border-radius:50%;width:26px;height:26px;padding:0;cursor:pointer;background:#fff;color:#8e1b10}
+.pch.new button,.pelh button[data-y],.pelh button[data-z]{background:#f0f3f1}.poss button[data-y]:not(.btn){background:#1d6b34!important;color:#fff!important}
+.pel{border:1px solid #bfdcc6;border-inline-start:5px solid #1d6b34;border-radius:12px;padding:9px 12px;background:#fff;display:grid;gap:8px}.pel.new{border-style:dashed;border-inline-start-style:solid;border-color:#c9a227;background:#fffdf5}
+.pelh{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.pelh b{flex:1;min-width:120px;color:var(--g)}.pelh label{margin:0;font-size:13.5px}.pelh input{width:70px;margin:0;padding:4px 6px;text-align:center;display:inline-block}
+.pcs .pad{width:170px;margin:0;padding:5px 10px;font-size:13.5px;border-radius:999px}
+@media(max-width:640px){.pch button{width:30px;height:30px}.pcs .pad{width:100%}}
