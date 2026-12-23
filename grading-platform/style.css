@@ -709,3 +709,5 @@ body.athome #dbar{display:none}body.athome header.top{padding-bottom:10px}
 .pelh{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.pelh b{flex:1;min-width:120px;color:var(--g)}.pelh label{margin:0;font-size:13.5px}.pelh input{width:70px;margin:0;padding:4px 6px;text-align:center;display:inline-block}
 .pcs .pad{width:170px;margin:0;padding:5px 10px;font-size:13.5px;border-radius:999px}
 @media(max-width:640px){.pch button{width:30px;height:30px}.pcs .pad{width:100%}}
+/* أقرب قراءة للخط غير الواضح */
+.nrd{display:grid;gap:5px;justify-items:center;background:#fffdf5;border:1px dashed #c9a227;border-radius:12px;padding:8px 10px;margin:6px 0;text-align:center}.nrd b{color:#14512a;font-size:15.5px;line-height:1.6}.nrd small{color:#7a5d00;font-weight:700}
