@@ -530,6 +530,13 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=dark]) .aib i{background:#eef4ef;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600;color:#0d2a17}
 :where(html[data-theme=dark]) .aib u{background:#c9a227}
 :where(html[data-theme=dark]) .aib small{color:#33533f}
+:where(html[data-theme=dark]) #bgp{border:2px solid #c9a227;background:#0b4d1f;color:#fff}
+:where(html[data-theme=dark]) #bgp b{color:#ffe08a}
+:where(html[data-theme=dark]) #bgp small{color:#fff}
+:where(html[data-theme=dark]) #bgp i{background:rgba(255,255,255,.25)}
+:where(html[data-theme=dark]) #bgp u{background:#ffd54f}
+:where(html[data-theme=dark]) #bgp.wait{background:#8a4b00}
+:where(html[data-theme=dark]) #bgp.ok{background:#1b6e2e}
 :where(html[data-theme=light]) a{color:var(--g2)}
 :where(html[data-theme=light]) .top{background:linear-gradient(135deg,#0b4d1f,#1d6b34);color:#fff;border-bottom:4px solid #c9a227}
 :where(html[data-theme=light]) .brand{color:#fff}
@@ -1059,6 +1066,13 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=light]) .aib i{background:#f5f6f5}
 :where(html[data-theme=light]) .aib u{background:#c9a227}
 :where(html[data-theme=light]) .aib small{color:#33533f}
+:where(html[data-theme=light]) #bgp{border:2px solid #c9a227;background:#0b4d1f;color:#fff}
+:where(html[data-theme=light]) #bgp b{color:#ffe08a}
+:where(html[data-theme=light]) #bgp small{color:#fff}
+:where(html[data-theme=light]) #bgp i{background:rgba(255,255,255,.25)}
+:where(html[data-theme=light]) #bgp u{background:#ffd54f}
+:where(html[data-theme=light]) #bgp.wait{background:#8a4b00}
+:where(html[data-theme=light]) #bgp.ok{background:#1b6e2e}
 /* لمسات يدوية فوق الألوان المولّدة */
 #thm{display:flex;flex:none;gap:3px;padding:3px;border:0;border-radius:999px;background:rgba(255,255,255,.14);font:inherit;cursor:pointer}
 #thm i{font-style:normal;display:flex;align-items:center;gap:5px;border-radius:999px;padding:5px 11px;font-size:13.5px;font-weight:700;color:#e5f1e8}

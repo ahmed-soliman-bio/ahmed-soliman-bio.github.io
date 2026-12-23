@@ -731,3 +731,7 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 @media(max-width:700px){.pml{max-height:none}}
 /* تقدم تصحيح المكتوب في الخلفية */
 .aib{background:#eef6f0;color:#0b4d1f;border:1.5px solid #1d6b34;border-radius:12px;padding:11px 15px;margin-bottom:12px;display:grid;gap:7px}.aib i{display:block;height:9px;border-radius:9px;background:#cfe3d5;overflow:hidden}.aib u{display:block;height:100%;background:#c9a227;border-radius:9px;transition:width .4s}.aib small{color:#33533f}
+/* مؤشر التصحيح في الخلفية */
+#bgp{position:fixed;bottom:16px;left:16px;z-index:89;display:grid;gap:3px;min-width:210px;max-width:min(320px,calc(100vw - 32px));padding:10px 16px;border-radius:16px;border:2px solid #c9a227;background:#0b4d1f;color:#fff;font:inherit;font-size:14px;text-align:start;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+#bgp b{color:#ffe08a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bgp small{color:#fff}#bgp i{display:block;height:6px;border-radius:6px;background:rgba(255,255,255,.25);overflow:hidden}#bgp u{display:block;height:100%;background:#ffd54f;border-radius:6px;transition:width .4s}
+#bgp.wait{background:#8a4b00}#bgp.ok{background:#1b6e2e}@media(max-width:700px){#bgp{bottom:74px}}@media print{#bgp{display:none}}
