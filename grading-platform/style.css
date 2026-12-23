@@ -729,3 +729,5 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 /* نافذة احتمالات الذكاء */
 .pml{max-height:56vh;overflow:auto;margin-top:8px;padding-inline-end:4px}.pmr{padding:9px 2px;border-bottom:1px solid #e4eee7;display:grid;gap:7px}.pma{display:flex;gap:10px;align-items:baseline}.pma b{color:var(--g);flex:none}.pma span{font-weight:700}.pmf{margin-top:12px}
 @media(max-width:700px){.pml{max-height:none}}
+/* تقدم تصحيح المكتوب في الخلفية */
+.aib{background:#eef6f0;color:#0b4d1f;border:1.5px solid #1d6b34;border-radius:12px;padding:11px 15px;margin-bottom:12px;display:grid;gap:7px}.aib i{display:block;height:9px;border-radius:9px;background:#cfe3d5;overflow:hidden}.aib u{display:block;height:100%;background:#c9a227;border-radius:9px;transition:width .4s}.aib small{color:#33533f}

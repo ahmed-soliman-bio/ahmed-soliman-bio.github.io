@@ -526,6 +526,10 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=dark]) .xb.rvx{background:#c62828;color:#fff}
 :where(html[data-theme=dark]) .pmr{border-bottom:1px solid #e4eee7}
 :where(html[data-theme=dark]) .pma b{color:var(--g)}
+:where(html[data-theme=dark]) .aib{background:#eef4ef;color:#0b4d1f;border:1.5px solid #1d6b34;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600}
+:where(html[data-theme=dark]) .aib i{background:#eef4ef;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600;color:#0d2a17}
+:where(html[data-theme=dark]) .aib u{background:#c9a227}
+:where(html[data-theme=dark]) .aib small{color:#33533f}
 :where(html[data-theme=light]) a{color:var(--g2)}
 :where(html[data-theme=light]) .top{background:linear-gradient(135deg,#0b4d1f,#1d6b34);color:#fff;border-bottom:4px solid #c9a227}
 :where(html[data-theme=light]) .brand{color:#fff}
@@ -1051,6 +1055,10 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=light]) .xb.rvx{background:#c62828;color:#fff}
 :where(html[data-theme=light]) .pmr{border-bottom:1px solid #e2e5e2}
 :where(html[data-theme=light]) .pma b{color:var(--g)}
+:where(html[data-theme=light]) .aib{background:#f5f6f5;color:#0b4d1f;border:1.5px solid #1d6b34}
+:where(html[data-theme=light]) .aib i{background:#f5f6f5}
+:where(html[data-theme=light]) .aib u{background:#c9a227}
+:where(html[data-theme=light]) .aib small{color:#33533f}
 /* لمسات يدوية فوق الألوان المولّدة */
 #thm{display:flex;flex:none;gap:3px;padding:3px;border:0;border-radius:999px;background:rgba(255,255,255,.14);font:inherit;cursor:pointer}
 #thm i{font-style:normal;display:flex;align-items:center;gap:5px;border-radius:999px;padding:5px 11px;font-size:13.5px;font-weight:700;color:#e5f1e8}
