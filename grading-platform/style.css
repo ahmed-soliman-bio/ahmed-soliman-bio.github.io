@@ -721,3 +721,7 @@ body.athome #dbar{display:none}body.athome header.top{padding-bottom:10px}
 .kinf{margin-top:12px}
 @media(max-width:700px){.kin .kprev{position:static}.kinl{max-height:none}.kir{grid-template-columns:22px 58px minmax(0,1fr)}}
 .kzm{overflow:auto;max-height:62vh;cursor:zoom-in}.kzm.big{cursor:zoom-out}.kzm.big img{width:230%;max-width:none;max-height:none}
+/* علامة «محتاجة مراجعة» الحمراء */
+.rvm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#c62828;color:#fff;font:inherit;font-weight:800;border:0;border-radius:10px;padding:6px 12px;margin:0 0 7px;text-align:start;line-height:1.5}button.rvm{cursor:pointer;width:100%}button.rvm:hover{background:#a81f1f}button.rvm:disabled{cursor:default;opacity:1}
+.rvm small{color:#ffe3e0;font-weight:600}.rvm.big{font-size:17px;padding:11px 16px;margin-bottom:12px}.rvm .btn{background:#fff!important;color:#a81f1f!important;border-color:#fff!important}
+tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5px 0 0 #c62828}.xb.rvx{background:#c62828;color:#fff}
