@@ -613,6 +613,11 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=dark]) .rx2>div>small:first-child{color:var(--mut)}
 :where(html[data-theme=dark]) .rxi,:where(html[data-theme=dark]) .rxk{border:1px solid #e3e0d6;background:var(--sf);--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600;color:#0d2a17}
 :where(html[data-theme=dark]) .rxk{background:#eef4ef;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600;color:#0d2a17}
+:where(html[data-theme=dark]) .rvu{border-top:1px dashed #e3e0d6}
+:where(html[data-theme=dark]) .rvr.late{border-color:#c62828}
+:where(html[data-theme=dark]) .rvr .rvlt,:where(html[data-theme=dark]) .rvhome .rvlt{color:#c62828}
+:where(html[data-theme=dark]) .rvdl{background:#fdf3e1;color:#7a5200;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600}
+:where(html[data-theme=dark]) .rvdl.late{background:#c62828;color:#fff}
 :where(html[data-theme=light]) a{color:var(--g2)}
 :where(html[data-theme=light]) .top{background:linear-gradient(135deg,#0b4d1f,#1d6b34);color:#fff;border-bottom:4px solid #c9a227}
 :where(html[data-theme=light]) .brand{color:#fff}
@@ -1225,6 +1230,11 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=light]) .rx2>div>small:first-child{color:var(--mut)}
 :where(html[data-theme=light]) .rxi,:where(html[data-theme=light]) .rxk{border:1px solid #e2e5e2;background:#fff}
 :where(html[data-theme=light]) .rxk{background:#f5f6f5}
+:where(html[data-theme=light]) .rvu{border-top:1px dashed #e2e5e2}
+:where(html[data-theme=light]) .rvr.late{border-color:#c62828}
+:where(html[data-theme=light]) .rvr .rvlt,:where(html[data-theme=light]) .rvhome .rvlt{color:#c62828}
+:where(html[data-theme=light]) .rvdl{background:#fdf3e1;color:#7a5200}
+:where(html[data-theme=light]) .rvdl.late{background:#c62828;color:#fff}
 /* لمسات يدوية فوق الألوان المولّدة */
 #thm{display:flex;flex:none;gap:3px;padding:3px;border:0;border-radius:999px;background:rgba(255,255,255,.14);font:inherit;cursor:pointer}
 #thm i{font-style:normal;display:flex;align-items:center;gap:5px;border-radius:999px;padding:5px 11px;font-size:13.5px;font-weight:700;color:#e5f1e8}
