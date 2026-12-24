@@ -27,29 +27,30 @@ html.boot body>:not(#boot){visibility:hidden}
 .bt-n::before{content:"منصة التصحيح الإلكتروني للاختبارات";font-weight:800;font-size:clamp(21px,5.4vw,36px);line-height:1.4}
 .bt-s::before{content:"مدارس التربية الإسلامية";font-size:clamp(15px,3.6vw,19px);color:#f3e2a4}
 .bt-n{margin-bottom:-16px}
-/* الجملة كلمات متباعدة، واللون الذهبي والشريط تحتها يمشيان معًا من اليمين لليسار. لتغييرها: عدّل data-w في #boot */
-.bt-w{display:inline-flex;flex-direction:column;gap:14px;margin-top:12px;white-space:nowrap}
+/* الجملة كلمات متباعدة، واللون الذهبي والشريط تحتها يمشيان معًا من اليمين لليسار. الجمل نفسها في boot.js */
+.bt-w{display:inline-grid;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:14px 12px;margin-top:12px;white-space:nowrap;min-height:67px}.bt-w:not([data-w]){visibility:hidden}
+.bt-w i{font-style:normal;font-size:clamp(22px,6vw,32px);line-height:1}.bt-w i::before{content:attr(data-e)}
 .bt-w::before,.bt-w::after{background:linear-gradient(to left,#f0cf62 47%,rgba(255,255,255,.4) 53%) 0 0/250% 100%;animation:bt-go 2.6s ease-in-out infinite}
 .bt-w::before{content:attr(data-w);font-weight:800;font-size:clamp(20px,5.6vw,30px);line-height:1.6;word-spacing:.55em;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
-.bt-w::after{content:"";height:5px;border-radius:5px}
+.bt-w::after{content:"";grid-column:1/-1;height:5px;border-radius:5px}
 .bt-by{position:absolute;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));direction:ltr;font-size:15px;letter-spacing:.3px;color:rgba(255,255,255,.78)}
 .bt-by::before{content:"Designed & developed by "}.bt-by::after{content:"Ahmed Soliman";font-weight:800;font-size:18px;color:#f3e2a4}
 .bt-slow{display:flex;flex-direction:column;align-items:center;gap:12px;font-size:16px}
 .bt-slow button{font:inherit;font-weight:700;color:#2b2200;background:#e6c65a;border:0;border-radius:10px;padding:10px 22px;cursor:pointer}
 @keyframes bt-glow{0%,100%{filter:drop-shadow(0 0 8px rgba(246,227,155,.45))}50%{filter:drop-shadow(0 0 22px rgba(246,227,155,.9))}}
 @keyframes bt-go{0%{background-position:0 0}78%,100%{background-position:100% 0}}
-@media(max-height:480px){#boot{gap:10px;padding:10px 10px 44px}#boot img{height:60px}.bt-n{margin-bottom:-8px}.bt-n::before{font-size:21px}.bt-w{margin-top:0;gap:6px}.bt-w::before{font-size:19px}.bt-slow{flex-direction:row}.bt-by{bottom:10px}}
+@media(max-height:480px){#boot{gap:10px;padding:10px 10px 44px}#boot img{height:60px}.bt-n{margin-bottom:-8px}.bt-n::before{font-size:21px}.bt-w{margin-top:0;gap:6px 10px;min-height:0}.bt-w i{font-size:20px}.bt-w::before{font-size:19px}.bt-slow{flex-direction:row}.bt-by{bottom:10px}}
 @media(prefers-reduced-motion:reduce){#boot img{animation:none}.bt-w::before,.bt-w::after{animation:none;background-position:100% 0}}
 @media print{#boot{display:none}html.boot body>:not(#boot){visibility:visible}}
 </style>
 </head>
 <body>
-<div id="boot" role="status" aria-label="جارٍ تحميل المنصة"><img src="logo.png?v=6" alt="" width="195" height="104"><div class="bt-n"></div><div class="bt-s"></div><div class="bt-w" aria-hidden="true" data-w="كل إجابة لها قيمة"></div><div class="bt-by"></div></div>
-<script src="theme.js?v=111"></script>
-<script src="boot.js?v=111"></script>
+<div id="boot" role="status" aria-label="جارٍ تحميل المنصة"><img src="logo.png?v=6" alt="" width="195" height="104"><div class="bt-n"></div><div class="bt-s"></div><div class="bt-w" aria-hidden="true"><i></i></div><div class="bt-by"></div></div>
+<script src="theme.js?v=112"></script>
+<script src="boot.js?v=112"></script>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=111">
-<link rel="stylesheet" href="theme.css?v=111">
+<link rel="stylesheet" href="style.css?v=112">
+<link rel="stylesheet" href="theme.css?v=112">
 <header class="top">
   <button id="goBack" type="button" hidden aria-label="رجوع"><i>→</i><span>رجوع</span></button>
   <a href="#/" class="brand">
@@ -70,13 +71,13 @@ html.boot body>:not(#boot){visibility:hidden}
 <script src="vendor/firebase-app-compat.js"></script>
 <script src="vendor/firebase-auth-compat.js"></script>
 <script src="vendor/firebase-firestore-compat.js"></script>
-<script src="omr.js?v=111"></script>
-<script src="app.js?v=111"></script>
-<script src="archive.js?v=111"></script>
-<script src="analysis.js?v=111"></script>
-<script src="manual.js?v=111"></script>
-<script src="live.js?v=111"></script>
-<script src="cloud.js?v=111"></script>
-<script src="help.js?v=111"></script>
+<script src="omr.js?v=112"></script>
+<script src="app.js?v=112"></script>
+<script src="archive.js?v=112"></script>
+<script src="analysis.js?v=112"></script>
+<script src="manual.js?v=112"></script>
+<script src="live.js?v=112"></script>
+<script src="cloud.js?v=112"></script>
+<script src="help.js?v=112"></script>
 </body>
 </html>
