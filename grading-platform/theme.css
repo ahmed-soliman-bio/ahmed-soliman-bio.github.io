@@ -618,6 +618,16 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=dark]) .rvr .rvlt,:where(html[data-theme=dark]) .rvhome .rvlt{color:#c62828}
 :where(html[data-theme=dark]) .rvdl{background:#fdf3e1;color:#7a5200;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600}
 :where(html[data-theme=dark]) .rvdl.late{background:#c62828;color:#fff}
+:where(html[data-theme=dark]) #tick2{background:var(--sf);color:#36503f;border-bottom:1px solid #e3ece5;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600}
+:where(html[data-theme=dark]) #tick2 .tkl{background:none;color:#8a6a00}
+:where(html[data-theme=dark]) #tick2 .tki b{color:#0f5a2c}
+:where(html[data-theme=dark]) #tick2 .tks{color:#c9a227}
+:where(html[data-theme=dark]) .kolk{background:var(--sf);border:1.5px dashed #d9b84a;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600;color:#0d2a17}
+:where(html[data-theme=dark]) .kolk b{color:#0f5a2c}
+:where(html[data-theme=dark]) .kolk small{color:#4b6053}
+:where(html[data-theme=dark]) .kolk.on{background:#eef4ef;border-color:#9cc7a8;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600;color:#0d2a17}
+:where(html[data-theme=dark]) .kobar{background:var(--sf);border:1px solid #e6d28a;color:#36503f;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600}
+:where(html[data-theme=dark]) .kobar.on{background:#eef4ef;border-color:#9cc7a8;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600;color:#0d2a17}
 :where(html[data-theme=light]) a{color:var(--g2)}
 :where(html[data-theme=light]) .top{background:linear-gradient(135deg,#0b4d1f,#1d6b34);color:#fff;border-bottom:4px solid #c9a227}
 :where(html[data-theme=light]) .brand{color:#fff}
@@ -1235,6 +1245,16 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=light]) .rvr .rvlt,:where(html[data-theme=light]) .rvhome .rvlt{color:#c62828}
 :where(html[data-theme=light]) .rvdl{background:#fdf3e1;color:#7a5200}
 :where(html[data-theme=light]) .rvdl.late{background:#c62828;color:#fff}
+:where(html[data-theme=light]) #tick2{background:#fff;color:#36503f;border-bottom:1px solid #e2e5e2}
+:where(html[data-theme=light]) #tick2 .tkl{background:none;color:#8a6a00}
+:where(html[data-theme=light]) #tick2 .tki b{color:#0f5a2c}
+:where(html[data-theme=light]) #tick2 .tks{color:#c9a227}
+:where(html[data-theme=light]) .kolk{background:#fffbea;border:1.5px dashed #d9b84a}
+:where(html[data-theme=light]) .kolk b{color:#0f5a2c}
+:where(html[data-theme=light]) .kolk small{color:#5d7064}
+:where(html[data-theme=light]) .kolk.on{background:#f5f6f5;border-color:#9cc7a8}
+:where(html[data-theme=light]) .kobar{background:#fffbea;border:1px solid #e6d28a;color:#36503f}
+:where(html[data-theme=light]) .kobar.on{background:#f5f6f5;border-color:#9cc7a8}
 /* لمسات يدوية فوق الألوان المولّدة */
 #thm{display:flex;flex:none;gap:3px;padding:3px;border:0;border-radius:999px;background:rgba(255,255,255,.14);font:inherit;cursor:pointer}
 #thm i{font-style:normal;display:flex;align-items:center;gap:5px;border-radius:999px;padding:5px 11px;font-size:13.5px;font-weight:700;color:#e5f1e8}
@@ -1257,7 +1277,7 @@ html[data-theme=dark] .dt3:not(.on){background:var(--sf);color:#0b4d1f}html[data
 html[data-theme=dark] :is(.hero2,.gsteps,.cd2,.sth,.shero,.dhero,.sched,.quote){box-shadow:0 0 0 1px rgba(246,227,155,.4),0 14px 32px rgba(0,20,8,.3)}
 html[data-theme=dark] .btn.light{background:#fff;color:#0b4d1f;box-shadow:inset 0 0 0 1.5px #1d6b34}
 html[data-theme=dark] :is(input,select,textarea){background-color:#fff;color:#0d2a17;border-color:#7fa58a}
-html[data-theme=dark] .modal{--sf:#fff}html[data-theme=dark] :is(.tabs,#ticker,.umenu,.manb){background:#fff}
+html[data-theme=dark] .modal{--sf:#fff}html[data-theme=dark] :is(.tabs,#ticker,#tick2,.umenu,.manb){background:#fff}
 html[data-theme=dark] .sqi{background:color-mix(in srgb,var(--dc) 15%,#fff)}
 html[data-theme=dark] .day.past{opacity:.78;filter:none}
 html[data-theme=dark] .cr{color:#d3e7d9}html[data-theme=dark] footer .by b{background:none;color:#f8e7a6}

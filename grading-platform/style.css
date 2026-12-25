@@ -796,3 +796,12 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 .rva{display:flex;gap:6px;flex-wrap:wrap}.rvu{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700;font-size:14.5px;border-top:1px dashed var(--line);padding-top:9px}
 .rvr.late{border-color:#c62828;box-shadow:0 0 0 2px #fbe0dd}.rvr .rvlt,.rvhome .rvlt{color:#c62828;font-weight:800}
 .rvdl{display:inline-block;margin:0 0 8px;padding:5px 11px;border-radius:10px;background:#fdf3e1;color:#7a5200;font-weight:700}.rvdl.late{background:#c62828;color:#fff}
+
+/* ===== قفل نموذج الإجابة حتى يوم الاختبار + شريط التنبيه تحت شريط الأخبار ===== */
+#tick2{display:flex;align-items:stretch;overflow:hidden;background:#fff;color:#36503f;border-bottom:1px solid #e3ece5;font-size:13.5px;height:34px}
+#tick2 .tkl{background:none;color:#8a6a00;box-shadow:none;padding:0 16px;gap:7px}#tick2 .tkl::after{display:none}
+#tick2 .tkw{display:flex;align-items:center}#tick2 .tkm{padding:0}#tick2 .tkh{display:inline-flex;align-items:center}
+#tick2 .tki b{color:#0f5a2c}#tick2 .tks{color:#c9a227}#tick2:hover .tkm{animation-play-state:paused}
+.kolk{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;background:#fffbea;border:1.5px dashed #d9b84a;border-radius:14px;padding:14px;margin:10px 0}.kolk b{font-size:16.5px;color:#0f5a2c}.kolk small{color:#5d7064}.kolk.on{background:#eef8f1;border-color:#9cc7a8;gap:10px}
+.kobar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;background:#fffbea;border:1px solid #e6d28a;border-radius:12px;padding:8px 12px;margin:8px 0;font-size:14px;color:#36503f}.kobar>span{flex:1;min-width:200px}.kobar.on{background:#eef8f1;border-color:#9cc7a8}.xcard .kobar{margin:0;font-size:13px}
+@media(max-width:640px){#tick2{font-size:13px}}
