@@ -805,3 +805,5 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 .kolk{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;background:#fffbea;border:1.5px dashed #d9b84a;border-radius:14px;padding:14px;margin:10px 0}.kolk b{font-size:16.5px;color:#0f5a2c}.kolk small{color:#5d7064}.kolk.on{background:#eef8f1;border-color:#9cc7a8;gap:10px}
 .kobar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;background:#fffbea;border:1px solid #e6d28a;border-radius:12px;padding:8px 12px;margin:8px 0;font-size:14px;color:#36503f}.kobar>span{flex:1;min-width:200px}.kobar.on{background:#eef8f1;border-color:#9cc7a8}.xcard .kobar{margin:0;font-size:13px}
 @media(max-width:640px){#tick2{font-size:13px}}
+/* المراجعة: ماذا يراجع المعلم */
+.rvmd{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px}.rvmd>b{font-size:17px}.rvmd .gmode{margin:8px 0}.rvmd .gmode button{min-height:50px;font-weight:700;color:var(--g)}.rvmd .gmode button.on{background:var(--g);border-color:var(--g);color:#fff}.rvmd .gmode button:disabled{cursor:default;opacity:.65}.rvmd small{display:block}
