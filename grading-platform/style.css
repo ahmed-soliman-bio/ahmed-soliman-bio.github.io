@@ -834,3 +834,12 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 .goneC ol{margin:0;padding-inline-start:26px}
 .goneC li{overflow-wrap:anywhere}
 @media(max-width:700px){.goneR{flex-wrap:wrap}.goneC{gap:8px}.goneC section{padding:8px;font-size:14px}.goneC ol{padding-inline-start:20px}}
+/* v140 حماية المنصة */
+.gdp{-webkit-text-security:disc;text-security:disc;letter-spacing:.12em}
+.gdl{position:fixed;inset:0;z-index:9990;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 35%,rgba(70,190,105,.4),transparent 48%),linear-gradient(150deg,#042812,#0b4d1f 55%,#145a2b)}
+.gdl .card{width:min(430px,100%)}
+.gdm{z-index:9980}
+#gdW{position:fixed;z-index:9970;bottom:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:12px 18px;border-radius:12px;background:#7a4b00;color:#fff;font-weight:700;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.gda{margin:12px 0}.gdr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid rgba(0,0,0,.12)}.gdr span{flex:1 1 220px}.gdr small{display:block}
+.gdu{padding-inline-start:20px;line-height:1.9}
+@media print{.gdl,#gdW{display:none}}

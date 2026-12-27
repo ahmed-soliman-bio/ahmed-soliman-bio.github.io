@@ -660,6 +660,9 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=dark]) .goneC section{border:1px solid #e3e0d6;border-top:4px solid #0b4d1f}
 :where(html[data-theme=dark]) .goneC section.no{border-top-color:#c0392b}
 :where(html[data-theme=dark]) .goneC section.no>h3{color:var(--bad)}
+:where(html[data-theme=dark]) .gdl{background:radial-gradient(circle at 50% 35%,rgba(70,190,105,.4),transparent 48%),linear-gradient(150deg,#042812,#0b4d1f 55%,#145a2b)}
+:where(html[data-theme=dark]) #gdW{background:#7a4b00;color:#fff}
+:where(html[data-theme=dark]) .gdr{border-top:1px solid rgba(0,0,0,.12)}
 :where(html[data-theme=light]) a{color:var(--g2)}
 :where(html[data-theme=light]) .top{background:linear-gradient(135deg,#0b4d1f,#1d6b34);color:#fff;border-bottom:4px solid #c9a227}
 :where(html[data-theme=light]) .brand{color:#fff}
@@ -1319,6 +1322,9 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=light]) .goneC section{border:1px solid #e2e5e2;border-top:4px solid var(--g)}
 :where(html[data-theme=light]) .goneC section.no{border-top-color:var(--bad)}
 :where(html[data-theme=light]) .goneC section.no>h3{color:var(--bad)}
+:where(html[data-theme=light]) .gdl{background:radial-gradient(circle at 50% 35%,rgba(70,190,105,.4),transparent 48%),linear-gradient(150deg,#042812,#0b4d1f 55%,#145a2b)}
+:where(html[data-theme=light]) #gdW{background:#7a4b00;color:#fff}
+:where(html[data-theme=light]) .gdr{border-top:1px solid rgba(0,0,0,.12)}
 /* لمسات يدوية فوق الألوان المولّدة */
 #thm{display:flex;flex:none;gap:3px;padding:3px;border:0;border-radius:999px;background:rgba(255,255,255,.14);font:inherit;cursor:pointer}
 #thm i{font-style:normal;display:flex;align-items:center;gap:5px;border-radius:999px;padding:5px 11px;font-size:13.5px;font-weight:700;color:#e5f1e8}
