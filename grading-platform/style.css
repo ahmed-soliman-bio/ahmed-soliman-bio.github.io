@@ -866,3 +866,15 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 .skR{display:grid;grid-template-columns:210px 1fr;gap:4px 12px;padding:8px 6px;border-bottom:1px solid var(--line)}.skR input{width:100%;margin:0}.skR small .btn{padding:2px 8px;margin-inline-start:4px}.skR.un input{border-color:#d98200}.skI small{display:block}
 .skS{position:sticky;bottom:-16px;background:var(--card,#fff);padding:10px 0;margin:0}
 @media(max-width:640px){.skR{grid-template-columns:1fr}.skI small{display:inline}}
+
+/* إعادة توزيع الدرجات */
+.modal .dsM{width:min(860px,100%);max-width:none;display:flex;flex-direction:column;overflow:hidden;max-height:92vh}.dsM>*{flex:none}.dsM .dsL{flex:1 1 auto;overflow:auto;min-height:120px}
+.dsH{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px}.dsH h3{margin:0}.dsP{margin:0 0 6px;font-size:14px}
+.dsT{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:4px 0 10px}.dsT label{margin:0;display:flex;align-items:center;gap:8px}.dsT input{width:84px;margin:0}
+.dsS{font-weight:700;border-radius:10px;padding:6px 12px}.dsS.ok{background:#e4f3e8;color:#14532a}.dsS.no{background:#fdecea;color:#a32018}
+.dsL table{width:100%;border-collapse:collapse;margin-bottom:12px}.dsL caption{text-align:start;font-weight:800;padding:8px 4px}.dsL caption span{float:left;font-weight:400;font-size:14px}.dsL caption input{width:70px;margin:0;padding:4px 6px}
+.dsL th,.dsL td{padding:5px 6px;text-align:center}.dsL tr[data-id] input{width:76px;margin:0;text-align:center;padding:6px}
+.dsL tr.ch input{border-color:#c9a227;font-weight:800}.dsL tr.off input,.dsL tr.off th{text-decoration:line-through;opacity:.65}
+.dsa{font:inherit;font-size:13.5px;border:1px solid var(--line);background:transparent;color:inherit;border-radius:9px;padding:6px 9px;margin:2px;min-height:36px;cursor:pointer}.dsa.on{background:var(--g);color:#fff;border-color:var(--g)}
+.dsB{margin-top:10px}.dsM .lkw{margin:8px 0 0}.dsM .lkw textarea{min-height:46px}
+@media(max-width:560px){.dsL th,.dsL td{padding:4px 2px;font-size:14px}.dsa{padding:6px 5px;font-size:12.5px}.dsL tr[data-id] input{width:62px}}
