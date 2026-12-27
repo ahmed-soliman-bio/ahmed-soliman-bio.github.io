@@ -1,6 +1,6 @@
 /* يعمل بدون إنترنت: الشبكة أولًا ثم النسخة المحفوظة */
-const C = 'grading-v141';
-const CORE = ['./', 'index.html', 'style.css?v=141', 'theme.css?v=141', 'theme.js?v=141', 'boot.js?v=141', 'omr.js?v=141', 'app.js?v=141', 'archive.js?v=141', 'analysis.js?v=141', 'manual.js?v=141', 'review.js?v=141', 'live.js?v=141', 'guard.js?v=141', 'cloud.js?v=141', 'help.js?v=141', 'logo.png', 'icon-192.png', 'manifest.webmanifest',
+const C = 'grading-v142';
+const CORE = ['./', 'index.html', 'style.css?v=142', 'theme.css?v=142', 'theme.js?v=142', 'boot.js?v=142', 'omr.js?v=142', 'app.js?v=142', 'archive.js?v=142', 'analysis.js?v=142', 'manual.js?v=142', 'review.js?v=142', 'live.js?v=142', 'guard.js?v=142', 'cloud.js?v=142', 'help.js?v=142', 'logo.png', 'icon-192.png', 'manifest.webmanifest',
   'vendor/chart.umd.min.js', 'vendor/xlsx.full.min.js', 'vendor/firebase-app-compat.js', 'vendor/firebase-auth-compat.js', 'vendor/firebase-firestore-compat.js', 'vendor/exam-analysis.xlsx?v=2', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
