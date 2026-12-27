@@ -819,3 +819,18 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 /* قفل الدرجات و«قبل وبعد» */
 .up{color:#1d6b34}.dn{color:#c0392b}.lkw{display:block;margin:12px 0}.lkw textarea{margin:6px 0 0;min-height:64px}textarea.bad{border-color:#c0392b;outline:2px solid #fbe9e7}.bat td:nth-child(6){min-width:220px;text-align:right}.bat td:nth-child(5){white-space:nowrap}
 .wyx{display:block;margin:4px 0;padding:4px 8px;border-inline-start:3px solid var(--gold,#C9A227);line-height:1.6;font-size:13px;color:inherit}.tmr .wyx{display:inline-block}
+
+/* زر «كشف الحضور والغياب» أعلى اليسار في تبويبات التحليل، ونافذته بقائمتين متجاورتين */
+.goneR{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+.goneR>:first-child{flex:1;min-width:0}
+.goneR .note{margin-top:0}.card+.goneR{margin-top:12px}
+.goneB{flex:none;white-space:nowrap}
+.goneM{max-width:820px;width:100%}
+.goneC{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.goneC section{min-width:0;border:1px solid var(--line);border-top:4px solid var(--g);border-radius:12px;padding:10px 12px;max-height:56vh;overflow:auto}
+.goneC section.no{border-top-color:var(--bad)}
+.goneC h3{margin:0}.goneC section.no>h3{color:var(--bad)}
+.goneC h4{margin:10px 0 2px}.goneC p{margin:2px 0}
+.goneC ol{margin:0;padding-inline-start:26px}
+.goneC li{overflow-wrap:anywhere}
+@media(max-width:700px){.goneR{flex-wrap:wrap}.goneC{gap:8px}.goneC section{padding:8px;font-size:14px}.goneC ol{padding-inline-start:20px}}
