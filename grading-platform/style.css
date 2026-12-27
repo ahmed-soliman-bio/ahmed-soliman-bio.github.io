@@ -807,3 +807,4 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 @media(max-width:640px){#tick2{font-size:13px}}
 /* المراجعة: ماذا يراجع المعلم */
 .rvmd{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px}.rvmd>b{font-size:17px}.rvmd .gmode{margin:8px 0}.rvmd .gmode button{min-height:50px;font-weight:700;color:var(--g)}.rvmd .gmode button.on{background:var(--g);border-color:var(--g);color:#fff}.rvmd .gmode button:disabled{cursor:default;opacity:.65}.rvmd small{display:block}
+.bub.f{background:#c62828;color:#fff}.pill.rvx{background:#c62828;color:#fff}.fix.rd{background:#fde9e7;border:2px solid #c62828}.dqt{font-style:normal;font-weight:800;font-size:13px;color:#a81f1f;min-width:118px}.krow:has(.dqt){flex-wrap:wrap}.modal #dqI{display:block;margin:6px 0}.modal #dqI img{margin:0 auto 8px;max-height:66vh}
