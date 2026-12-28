@@ -1,6 +1,6 @@
 /* يعمل بدون إنترنت: الشبكة أولًا ثم النسخة المحفوظة */
-const C = 'grading-v146';
-const CORE = ['./', 'index.html', 'style.css?v=146', 'theme.css?v=146', 'theme.js?v=146', 'boot.js?v=146', 'omr.js?v=146', 'app.js?v=146', 'archive.js?v=146', 'analysis.js?v=146', 'manual.js?v=146', 'review.js?v=146', 'live.js?v=146', 'guard.js?v=146', 'cloud.js?v=146', 'help.js?v=146', 'logo.png', 'icon-192.png', 'manifest.webmanifest',
+const C = 'grading-v147';
+const CORE = ['./', 'index.html', 'style.css?v=147', 'theme.css?v=147', 'theme.js?v=147', 'boot.js?v=147', 'omr.js?v=147', 'app.js?v=147', 'archive.js?v=147', 'analysis.js?v=147', 'manual.js?v=147', 'review.js?v=147', 'live.js?v=147', 'guard.js?v=147', 'cloud.js?v=147', 'help.js?v=147', 'nui.js?v=147', 'nui.css?v=147', 'logo.png', 'icon-192.png', 'manifest.webmanifest',
   'vendor/chart.umd.min.js', 'vendor/xlsx.full.min.js', 'vendor/firebase-app-compat.js', 'vendor/firebase-auth-compat.js', 'vendor/firebase-firestore-compat.js', 'vendor/exam-analysis.xlsx?v=2', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
