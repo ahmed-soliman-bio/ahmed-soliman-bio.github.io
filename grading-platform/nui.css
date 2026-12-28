@@ -82,3 +82,7 @@ html[data-theme] :is(.nxp,.nx-md) .pill.warn{background:#fff3d6;color:#7c5100}ht
 @media(max-width:600px){#nhB{bottom:96px}#nh{inset:auto 0 0 0;width:100%;height:82dvh;border-radius:26px 26px 0 0;transform-origin:85% 100%}#nh.off{transform:translateY(100%)}}
 @media(prefers-reduced-motion:reduce){.nxp *,.nx-md *,#nh,#nh *,#nhB,#nhB *{animation:none!important;transition:none!important}}
 @media print{#nh,#nhB,#nhZ{display:none!important}}
+/* معاينة الطباعة داخل الصفحة (prWin في app.js) */
+.prw{position:fixed;inset:0;z-index:400;display:flex;flex-direction:column;background:#dfe5e1}.prw iframe{flex:1;width:100%;min-height:0;border:0;background:#fff}
+.prw-b{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:#07371b;color:#fff;font-size:16px}.prw-b span{flex:1 1 200px}.prw-b button{min-height:46px;padding:0 18px;border:1.5px solid #ffffff70;border-radius:13px;background:none;color:#fff;font:inherit;font-weight:700;cursor:pointer}.prw-b .p{border-color:#e2b93b;background:linear-gradient(180deg,#ffedaa,#ecc047);color:#2b2000;font-weight:800}.prw-b button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(max-width:600px){.prw-b{padding:8px;gap:6px}.prw-b button{padding:0 11px;font-size:15px}.prw-b span:empty{display:none}.prw-b span{order:9}}
