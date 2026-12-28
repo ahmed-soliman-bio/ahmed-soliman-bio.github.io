@@ -674,6 +674,11 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=dark]) .dsL tr.ch input{border-color:#c9a227}
 :where(html[data-theme=dark]) .dsa{border:1px solid #e3e0d6;background:transparent;color:inherit}
 :where(html[data-theme=dark]) .dsa.on{background:#0b4d1f;color:#fff;border-color:#0b4d1f}
+:where(html[data-theme=dark]) .qt button{border:1px solid #e3e0d6;background:transparent;color:inherit}
+:where(html[data-theme=dark]) .qt button.on{background:#c9a227;border-color:#c9a227;color:#1b1b1b}
+:where(html[data-theme=dark]) .dsG.on{border:2px solid #0b4d1f}
+:where(html[data-theme=dark]) .dsQ span{border:1px solid #e3e0d6}
+:where(html[data-theme=dark]) .dsQ .ch{border:2px solid #c9a227}
 :where(html[data-theme=light]) a{color:var(--g2)}
 :where(html[data-theme=light]) .top{background:linear-gradient(135deg,#0b4d1f,#1d6b34);color:#fff;border-bottom:4px solid #c9a227}
 :where(html[data-theme=light]) .brand{color:#fff}
@@ -1347,6 +1352,11 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=light]) .dsL tr.ch input{border-color:#c9a227}
 :where(html[data-theme=light]) .dsa{border:1px solid #e2e5e2;background:transparent;color:inherit}
 :where(html[data-theme=light]) .dsa.on{background:var(--g);color:#fff;border-color:var(--g)}
+:where(html[data-theme=light]) .qt button{border:1px solid #e2e5e2;background:transparent;color:inherit}
+:where(html[data-theme=light]) .qt button.on{background:#c9a227;border-color:#c9a227;color:#1b1b1b}
+:where(html[data-theme=light]) .dsG.on{border:2px solid var(--g)}
+:where(html[data-theme=light]) .dsQ span{border:1px solid #e2e5e2}
+:where(html[data-theme=light]) .dsQ .ch{border:2px solid #c9a227}
 /* لمسات يدوية فوق الألوان المولّدة */
 #thm{display:flex;flex:none;gap:3px;padding:3px;border:0;border-radius:999px;background:rgba(255,255,255,.14);font:inherit;cursor:pointer}
 #thm i{font-style:normal;display:flex;align-items:center;gap:5px;border-radius:999px;padding:5px 11px;font-size:13.5px;font-weight:700;color:#e5f1e8}
