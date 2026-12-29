@@ -692,6 +692,12 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=dark]) .ckc.pt,:where(html[data-theme=dark]) .ckc.wq{background:#fff2d9;border-color:#d98a00;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600;color:#0d2a17}
 :where(html[data-theme=dark]) .ckc.pt span,:where(html[data-theme=dark]) .ckc.wq span{color:#8a5200}
 :where(html[data-theme=dark]) .ckc.x{background:transparent;border-color:transparent;color:#4b6053}
+:where(html[data-theme=dark]) .rxa{color:var(--mut)}
+:where(html[data-theme=dark]) .rxa .n{color:#c62828}
+:where(html[data-theme=dark]) .rxa .y{color:#1a7a37}
+:where(html[data-theme=dark]) .rxc.mini.no{border-color:#c62828}
+:where(html[data-theme=dark]) .rxq h4 .n,:where(html[data-theme=dark]) .rxq h4 .y{background:var(--sf);border:1.5px solid #c62828;color:#c62828;--ink:#0d2a17;--mut:#43594b;--g:#0b4d1f;--g2:#1a6632;--bad:#b83224;--warn:#8a5600}
+:where(html[data-theme=dark]) .rxq h4 .y{border-color:#1a7a37;color:#1a7a37}
 :where(html[data-theme=light]) a{color:var(--g2)}
 :where(html[data-theme=light]) .top{background:linear-gradient(135deg,#0b4d1f,#1d6b34);color:#fff;border-bottom:4px solid #c9a227}
 :where(html[data-theme=light]) .brand{color:#fff}
@@ -1383,6 +1389,12 @@ html[data-theme=light]{color-scheme:light}
 :where(html[data-theme=light]) .ckc.pt,:where(html[data-theme=light]) .ckc.wq{background:#fff2d9;border-color:#d98a00}
 :where(html[data-theme=light]) .ckc.pt span,:where(html[data-theme=light]) .ckc.wq span{color:#8a5200}
 :where(html[data-theme=light]) .ckc.x{background:transparent;border-color:transparent;color:#5b6a61}
+:where(html[data-theme=light]) .rxa{color:var(--mut)}
+:where(html[data-theme=light]) .rxa .n{color:#c62828}
+:where(html[data-theme=light]) .rxa .y{color:#1a7a37}
+:where(html[data-theme=light]) .rxc.mini.no{border-color:#c62828}
+:where(html[data-theme=light]) .rxq h4 .n,:where(html[data-theme=light]) .rxq h4 .y{background:#fff;border:1.5px solid #c62828;color:#c62828}
+:where(html[data-theme=light]) .rxq h4 .y{border-color:#1a7a37;color:#1a7a37}
 /* لمسات يدوية فوق الألوان المولّدة */
 #thm{display:flex;flex:none;gap:3px;padding:3px;border:0;border-radius:999px;background:rgba(255,255,255,.14);font:inherit;cursor:pointer}
 #thm i{font-style:normal;display:flex;align-items:center;gap:5px;border-radius:999px;padding:5px 11px;font-size:13.5px;font-weight:700;color:#e5f1e8}
