@@ -1,0 +1,16 @@
+/* المعادلات وورقة الأسئلة (math.js). ملف مستقل لا يمر على theme.py: ألوانه على أسطح بيضاء في المظهرين */
+.meq{display:inline-block;direction:ltr;unicode-bidi:isolate}
+.mqw{display:flex;gap:6px;align-items:flex-start;flex:1;min-width:0}.mqw .btn{flex:none;min-height:42px;font-weight:800;direction:ltr}
+.mqi{flex:1;min-width:0;min-height:42px;border:1.5px solid #b9cfbf;border-radius:10px;background:#fff;color:#12301d;padding:6px 11px;font-size:16px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;text-align:right}
+.mqi:focus{outline:3px solid #e6c65a;border-color:#8a6d0a}.mqi.mt::before{content:attr(data-ph);color:#62786a;pointer-events:none;float:inline-start;height:0}
+.mqi .meq{background:#eaf5ec;border-radius:7px;padding:0 7px;margin:0 2px;cursor:pointer}
+.qpr{display:flex;gap:8px;align-items:flex-start;margin-top:8px}.qpr>b{flex:none;min-width:30px;height:42px;display:grid;place-items:center;border-radius:9px;background:#e3efe6;color:#12301d}
+.qpq{padding-bottom:12px;border-bottom:1px solid #dde8e0}.qpq:last-child{border:0}.qpo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;margin-inline-start:38px}.qpb{align-items:center}.qpc h4{margin:12px 0 0}
+.mqm .card{color:#12301d;background:#fff}.mqm math-field{display:block;width:100%;direction:ltr;font-size:27px;border:1.5px solid #b9cfbf;border-radius:10px;background:#fff;color:#12301d;padding:8px 12px;min-height:66px}
+.mqm math-field::part(virtual-keyboard-toggle),.mqm math-field::part(menu-toggle){display:none}.mqh{margin:8px 0 2px}.mqm summary{cursor:pointer;min-height:32px;font-weight:700}.mqpv{min-height:26px;margin-top:6px}
+.mqkb{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;direction:ltr}.mqkb div{display:flex;justify-content:space-between;align-items:center;border:1px solid #cfe0d3;border-radius:8px;padding:3px 10px;min-height:40px}.mqkb kbd{font:15px ui-monospace,Menlo,monospace}
+.mqt{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.mqt button,.mqk button{font:inherit;cursor:pointer;border:1.5px solid #b9cfbf;border-radius:10px;background:#fff;color:#12301d;min-height:44px;padding:4px 12px}.mqt button[aria-pressed=true]{background:#14662f;border-color:#14662f;color:#fff;font-weight:700}
+.mqk{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:7px;direction:ltr}.mqk.big{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.mqk button{min-height:52px;font-size:18px;padding:2px;display:grid;place-items:center}.mqk button:hover{background:#f0f8f2}.mqa{margin-top:12px}.mqa .gold{flex:1 1 190px;justify-content:center;text-align:center}
+.mqf{position:fixed;z-index:400;width:46px;height:36px;border-radius:10px;border:1.5px solid #8a6d0a;background:#e6c65a;color:#2b2200;font:800 17px/1 Tajawal,sans-serif;direction:ltr;cursor:pointer;box-shadow:0 3px 10px #0003}
+@media(max-width:640px){.qpo{margin-inline-start:0;grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){.mqt button{padding:4px 9px}}
+@media(min-width:1160px){.nx-nav[style*="--n:9"] button{padding:0 6px;gap:6px;font-size:14.5px}}
