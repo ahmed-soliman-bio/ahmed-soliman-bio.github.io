@@ -1,6 +1,6 @@
 /* يعمل بدون إنترنت: الشبكة أولًا ثم النسخة المحفوظة */
-const C = 'grading-v164';
-const CORE = ['./', 'index.html', 'style.css?v=164', 'theme.css?v=164', 'theme.js?v=164', 'boot.js?v=164', 'omr.js?v=164', 'app.js?v=164', 'archive.js?v=164', 'analysis.js?v=164', 'manual.js?v=164', 'review.js?v=164', 'live.js?v=164', 'guard.js?v=164', 'cloud.js?v=164', 'help.js?v=164', 'nui.js?v=164', 'nui.css?v=164', 'math.js?v=164', 'math.css?v=164', 'logo.png', 'fonts/naskh-ar-400.woff2', 'fonts/naskh-ar-700.woff2', 'fonts/naskh-la-400.woff2', 'fonts/naskh-la-700.woff2', 'icon-192.png', 'manifest.webmanifest',
+const C = 'grading-v165';
+const CORE = ['./', 'index.html', 'style.css?v=165', 'theme.css?v=165', 'theme.js?v=165', 'boot.js?v=165', 'omr.js?v=165', 'app.js?v=165', 'archive.js?v=165', 'analysis.js?v=165', 'manual.js?v=165', 'review.js?v=165', 'live.js?v=165', 'guard.js?v=165', 'cloud.js?v=165', 'help.js?v=165', 'nui.js?v=165', 'nui.css?v=165', 'math.js?v=165', 'math.css?v=165', 'logo.png', 'fonts/naskh-ar-400.woff2', 'fonts/naskh-ar-700.woff2', 'fonts/naskh-la-400.woff2', 'fonts/naskh-la-700.woff2', 'icon-192.png', 'manifest.webmanifest',
   'vendor/chart.umd.min.js', 'vendor/xlsx.full.min.js', 'vendor/firebase-app-compat.js', 'vendor/firebase-auth-compat.js', 'vendor/firebase-firestore-compat.js', 'vendor/exam-analysis.xlsx?v=2', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
