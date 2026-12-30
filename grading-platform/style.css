@@ -895,3 +895,6 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 @font-face{font-family:"Naskh Print";font-weight:600 900;font-display:swap;src:url(fonts/naskh-la-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
 
 .rvwy{display:block;flex-basis:100%;color:#b3261e;font-weight:700}#rvOut{border-color:#e3aaa5}
+.ckm{font-style:normal;font-weight:800;font-size:13px;background:#fff;border:1px solid currentColor;border-radius:99px;padding:0 9px;margin-top:3px;color:#1d2a22}
+.rxq0{margin-top:6px;padding:6px 10px;border-radius:10px;background:#eaf5ec;color:#0b4d1f;font-weight:700}
+.rxsv{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}.rxsv span{font-weight:700;background:#fff;color:#5a4300;border-radius:99px;padding:3px 12px}.rxsv span:empty{display:none}.rxsv .ok{color:#1a7a37}.rxsv .bad{color:#b3261e}
