@@ -909,3 +909,4 @@ tr.rvw>td{background:#fff3f2!important}tr.rvw>td:first-child{box-shadow:inset -5
 .qrb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 0;z-index:3}.qrz{color:var(--mut);text-align:center;flex:1 1 200px}.qrm img{width:100%;border-radius:8px;margin-bottom:8px}a.nx-ro{text-decoration:none;display:inline-flex;align-items:center}
 @media(max-width:600px){.qrh .cnt{margin:0;width:100%}.qrb{gap:8px}.qrz{order:3;flex-basis:100%;font-size:14px}.qrb .btn{flex:1}.qrt{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.qrt button{white-space:nowrap}.qri{max-height:150px;overflow:auto}}
 #app a.nx-ro.nx-q1{color:#0b4d1f;border-color:#c9a227;border-width:2px}
+.offC{width:100%;white-space:normal;justify-content:center}.tryDn{margin-top:18px}.tryDn>summary{cursor:pointer;font-weight:700;padding:10px 0;color:var(--mut)}
